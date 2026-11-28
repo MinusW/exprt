@@ -14,14 +14,8 @@ tags:
 prerequisites: []
 sources:
   - title: "MAT3 Exercices — Chapitre 1: Nombres complexes & Oscillations harmoniques"
-    url_or_path: "guides/MAT3-TE2/MAT3-2627-Exercices-Nombres-Complexes.pdf"
+    url_or_path: "sources/MAT3-TE2/MAT3-2627-Exercices-Nombres-Complexes.pdf"
     notes: "Sections 1.1 to 1.5 (J.-F. Hêche, HEIG-VD)"
-  - title: "MAT3 Travail Écrit 1 (2022-23)"
-    url_or_path: "guides/MAT3-TE2/MAT3-2223-TE1.pdf"
-    notes: "Algebraic/exponential forms, geometric loci, square roots & quadratic equations in C"
-  - title: "MAT3 Travail Écrit 2 (2022-23)"
-    url_or_path: "guides/MAT3-TE2/MAT3-2223-TE2.pdf"
-    notes: "Complex exp/log, n-th roots, polynomial factorization, and harmonic oscillation superposition"
 
 sections:
   - id: sec-algebraic-complex
@@ -67,24 +61,24 @@ sections:
         block_type: derivation
         title: "Worked Example: Simplifying a Complex Inequality Geometrically"
         problem: |
-          Describe the set of complex numbers $z \neq 0$ satisfying $\left|\frac{1 - j}{z^*} - 1\right| \le 1$ (from TE1 Problem 4).
+          Describe the set of complex numbers $z \neq 0$ satisfying $\left|\frac{2j}{z^*} - 1\right| \le 1$.
         steps:
           - title: "Combine over a common denominator"
             prompt: "Rewrite the expression inside the modulus as a single fraction."
             content: |
-              $$\left|\frac{1 - j - z^*}{z^*}\right| \le 1 \iff |1 - j - z^*| \le |z^*|$$
+              $$\left|\frac{2j - z^*}{z^*}\right| \le 1 \iff |2j - z^*| \le |z^*|$$
             note: "Because $|z^*| > 0$, multiplying both sides by $|z^*|$ preserves the inequality."
           - title: "Take the conjugate inside the moduli"
             prompt: "Use the property $|w^*| = |w|$ to eliminate $z^*$."
             content: |
-              Since $|(1 - j - z^*)^*| = |1 + j - z|$ and $|z^*| = |z|$:
-              $$|z - (1 + j)| \le |z - 0|$$
+              Since $|(2j - z^*)^*| = |-2j - z| = |z - (-2j)|$ and $|z^*| = |z|$:
+              $$|z - (-2j)| \le |z - 0|$$
             note: "Conjugating inside a modulus leaves its length unchanged and turns $z^*$ back into $z$."
           - title: "Interpret as a distance inequality"
             content: |
-              $|z - (1 + j)| \le |z - 0|$ means the distance from $z$ to $1 + j$ is less than or equal to the distance from $z$ to $0$.
+              $|z - (-2j)| \le |z - 0|$ means $z$ is at least as close to $-2j$ as it is to $0$.
         conclusion: |
-          The solution set is the closed half-plane bounded by the perpendicular bisector of $[0, 1 + j]$ (namely $\operatorname{Re}(z) + \operatorname{Im}(z) \ge 1$), containing $1 + j$ and excluding $z = 0$ (which is already outside the half-plane).
+          The solution set is the closed half-plane $\operatorname{Im}(z) \le -1$ (bounded by the perpendicular bisector of $[0, -2j]$, with $z = 0$ already outside).
 
       - id: qz-alg-mult
         block_type: quiz_question
@@ -178,30 +172,30 @@ sections:
         block_type: derivation
         title: "Worked Example: Solving e^z = w and Finding Log(w^2)"
         problem: |
-          For $w = -\sqrt{6} + j\sqrt{2}$, find (a) all solutions $z \in \mathbb{C}$ to $e^z = w$, and (b) $\operatorname{Log}(w^2)$ (TE2 Problem 1).
+          For $w = -2 + 2\sqrt{3}\, j$, find (a) all solutions $z \in \mathbb{C}$ to $e^z = w$, and (b) $\operatorname{Log}(w^2)$.
         steps:
           - title: "Convert w to exponential form"
             prompt: "Compute $|w|$ and check which quadrant $w$ lies in."
             content: |
-              $$|w| = \sqrt{(-\sqrt{6})^2 + (\sqrt{2})^2} = \sqrt{8} = 2\sqrt{2}$$
-              Since $\cos\phi = -\frac{\sqrt{6}}{2\sqrt{2}} = -\frac{\sqrt{3}}{2}$ and $\sin\phi = \frac{\sqrt{2}}{2\sqrt{2}} = \frac{1}{2}$ (Quadrant II):
-              $$\operatorname{Arg}(w) = \frac{5\pi}{6} \implies w = 2\sqrt{2}\, e^{j \frac{5\pi}{6}}$$
+              $$|w| = \sqrt{(-2)^2 + (2\sqrt{3})^2} = \sqrt{16} = 4$$
+              Since $\cos\phi = -\frac{2}{4} = -\frac{1}{2}$ and $\sin\phi = \frac{2\sqrt{3}}{4} = \frac{\sqrt{3}}{2}$ (Quadrant II):
+              $$\operatorname{Arg}(w) = \frac{2\pi}{3} \implies w = 4\, e^{j \frac{2\pi}{3}}$$
             note: "Always verify both cosine (x-sign) and sine (y-sign) on the unit circle."
           - title: "Solve e^z = w with z = x + jy"
             prompt: "Match moduli and allow all integer multiples of 2π for the angle."
             content: |
-              $$e^x e^{jy} = 2\sqrt{2}\, e^{j(\frac{5\pi}{6} + 2k\pi)}, \quad k \in \mathbb{Z}$$
+              $$e^x e^{jy} = 4\, e^{j(\frac{2\pi}{3} + 2k\pi)}, \quad k \in \mathbb{Z}$$
               Equating real parts and angles:
-              $$x = \ln(2\sqrt{2}) = \frac{3}{2}\ln 2, \qquad y = \frac{5\pi}{6} + 2k\pi$$
+              $$x = \ln(4) = 2\ln 2, \qquad y = \frac{2\pi}{3} + 2k\pi$$
           - title: "Compute Log(w^2) using the principal argument"
             prompt: "First find w^2 and reduce its argument into (-π, π]."
             content: |
-              $$w^2 = (2\sqrt{2})^2 e^{j \frac{10\pi}{6}} = 8 e^{j \frac{5\pi}{3}} = 8 e^{-j \frac{\pi}{3}}$$
+              $$w^2 = 4^2 e^{j \frac{4\pi}{3}} = 16 e^{-j \frac{2\pi}{3}}$$
               Therefore:
-              $$\operatorname{Log}(w^2) = \ln(8) - j\frac{\pi}{3}$$
-            note: "Notice $\\operatorname{Log}(w^2) \\neq 2\\operatorname{Log}(w)$ here because $2 \\cdot \\frac{5\\pi}{6} = \\frac{5\\pi}{3} > \\pi$, which wraps to $-\\frac{\\pi}{3}$!"
+              $$\operatorname{Log}(w^2) = \ln(16) - j\frac{2\pi}{3} = 4\ln 2 - j\frac{2\pi}{3}$$
+            note: "Notice $\\operatorname{Log}(w^2) \\neq 2\\operatorname{Log}(w)$ here because $2 \\cdot \\frac{2\\pi}{3} = \\frac{4\\pi}{3} > \\pi$, which wraps to $-\\frac{2\\pi}{3}$!"
         conclusion: |
-          (a) $z = \ln(2\sqrt{2}) + j\left(\frac{5\pi}{6} + 2k\pi\right)$ for $k \in \mathbb{Z}$; (b) $\operatorname{Log}(w^2) = \ln(8) - j\frac{\pi}{3}$.
+          (a) $z = 2\ln 2 + j\left(\frac{2\pi}{3} + 2k\pi\right)$ for $k \in \mathbb{Z}$; (b) $\operatorname{Log}(w^2) = 4\ln 2 - j\frac{2\pi}{3}$.
 
       - id: qz-principal-arg-trap
         block_type: quiz_question
@@ -245,33 +239,33 @@ sections:
         question_type: math_expression
         difficulty: 3
         related_block_id: th-euler-form
-        title: "Trig-to-Exponential Sign Trap (TE1 Problème 2d)"
+        title: "Trig-to-Exponential Sign Trap"
         question: |
-          Write $z = -7\left(\cos\!\left(\frac{\pi}{5}\right) - j\sin\!\left(\frac{\pi}{5}\right)\right)$ in exponential form with principal argument (e.g. `7*e^(j*pi/5)`).
-        correct_answer: "7*e^(j*4*pi/5)"
+          Write $z = -5\left(\cos\!\left(\frac{\pi}{7}\right) - j\sin\!\left(\frac{\pi}{7}\right)\right)$ in exponential form with principal argument (e.g. `5*e^(j*pi/7)`).
+        correct_answer: "5*e^(j*6*pi/7)"
         math_tolerance: 0.000001
         explanation: |
-          First rewrite $\cos(\pi/5) - j\sin(\pi/5) = e^{-j\pi/5}$. Then absorb the minus sign using $-1 = e^{j\pi}$:
-          $$z = 7 e^{j\pi} e^{-j\pi/5} = 7 e^{j\frac{4\pi}{5}},$$
-          and $\frac{4\pi}{5} \in (-\pi, \pi]$ is already the principal argument.
+          First rewrite $\cos(\pi/7) - j\sin(\pi/7) = e^{-j\pi/7}$. Then absorb the minus sign using $-1 = e^{j\pi}$:
+          $$z = 5 e^{j\pi} e^{-j\pi/7} = 5 e^{j\frac{6\pi}{7}},$$
+          and $\frac{6\pi}{7} \in (-\pi, \pi]$ is already the principal argument.
         hints:
           - "Use $\\cos(\\theta) - j\\sin(\\theta) = e^{-j\\theta}$."
-          - "Multiply by $-1 = e^{j\\pi}$ to make the modulus $+7$."
+          - "Multiply by $-1 = e^{j\\pi}$ to make the modulus $+5$."
 
       - id: qz-smallest-n-real
         block_type: quiz_question
         question_type: math_expression
         difficulty: 4
         related_block_id: th-euler-form
-        title: "Smallest n for z^n to be Negative Real (TE1 Problème 3)"
+        title: "Smallest n for z^n to be Negative Real"
         question: |
-          Given $z = \dfrac{2 - 2j}{\sqrt{6} - \sqrt{2}j} = e^{-j\pi/12}$, what is the smallest positive integer $n \in \mathbb{N}^*$ such that $z^n$ is a **negative real** number?
+          Given $z = \dfrac{1 + j}{\sqrt{3} + j} = \dfrac{\sqrt{2}}{2} e^{j\pi/12}$, what is the smallest positive integer $n \in \mathbb{N}^*$ such that $z^n$ is a **negative real** number?
         correct_answer: "12"
         math_tolerance: 0.000001
         explanation: |
-          By De Moivre's formula, $z^n = e^{-j n\pi/12}$. A nonzero complex number is negative real if and only if its argument is congruent to $\pi \pmod{2\pi}$:
-          $$-\frac{n\pi}{12} = \pi + 2k\pi \iff \frac{n}{12} \text{ is an odd integer.}$$
-          The smallest positive integer is $n = 12$ (giving $z^{12} = e^{-j\pi} = -1$, whereas $n = 6$ gives $-j$ and $n = 24$ gives $+1$).
+          By De Moivre's formula, $z^n = \left(\frac{\sqrt{2}}{2}\right)^n e^{j n\pi/12}$. A nonzero complex number is negative real if and only if its argument is congruent to $\pi \pmod{2\pi}$:
+          $$\frac{n\pi}{12} = \pi + 2k\pi \iff \frac{n}{12} \text{ is an odd integer.}$$
+          The smallest positive integer is $n = 12$ (giving $z^{12} = 2^{-6} e^{j\pi} = -\frac{1}{64}$, whereas $n = 6$ gives $+j/8$ and $n = 24$ gives $+2^{-12}$).
         hints:
           - "A complex number $r e^{j\\theta}$ is negative real when $\\theta \\equiv \\pi \\pmod{2\\pi}$."
           - "Solve $n \\cdot \\frac{\\pi}{12} = \\pi$ for the smallest positive integer $n$."
@@ -318,31 +312,31 @@ sections:
 
       - id: deriv-quadratic-complex
         block_type: derivation
-        title: "Worked Example: Square Roots & Complex Quadratic (TE1 Problem 5)"
+        title: "Worked Example: Square Roots & Complex Quadratic"
         problem: |
-          (a) Find the square roots of $W = -3 + 4j$. (b) Solve $jz^2 + (3 - 2j)z - (4 + 2j) = 0$ in $\mathbb{C}$.
+          (a) Find the square roots of $W = 5 - 12j$. (b) Solve $z^2 - (3 + 2j)z + 6j = 0$ in $\mathbb{C}$.
         steps:
-          - title: "Set up the algebraic system for w^2 = -3 + 4j"
+          - title: "Set up the algebraic system for w^2 = 5 - 12j"
             prompt: "Write the three equations for u = Re(w) and v = Im(w)."
             content: |
-              $$\begin{cases} u^2 - v^2 = -3 \\ u^2 + v^2 = \sqrt{(-3)^2 + 4^2} = 5 \\ 2uv = 4 \implies uv = 2 > 0 \end{cases}$$
+              $$\begin{cases} u^2 - v^2 = 5 \\ u^2 + v^2 = \sqrt{5^2 + (-12)^2} = 13 \\ 2uv = -12 \implies uv = -6 < 0 \end{cases}$$
           - title: "Solve for u and v"
             content: |
-              Adding the first two equations: $2u^2 = 2 \implies u = \pm 1$.
+              Adding the first two equations: $2u^2 = 18 \implies u = \pm 3$.
               Subtracting: $2v^2 = 8 \implies v = \pm 2$.
-              Since $uv > 0$, $u$ and $v$ share the same sign, giving $\pm(1 + 2j)$.
+              Since $uv < 0$, $u$ and $v$ have opposite signs, giving $\pm(3 - 2j)$.
           - title: "Compute the discriminant of the quadratic"
             prompt: "Evaluate Δ = B^2 - 4AC."
             content: |
-              $$\Delta = (3 - 2j)^2 - 4(j)(-(4+2j)) = (5 - 12j) + (16j - 8) = -3 + 4j = W$$
-            note: "Exam problems are almost always chained like this: part (a) gives you √Δ for part (b)!"
+              $$\Delta = (3 + 2j)^2 - 4(1)(6j) = (5 + 12j) - 24j = 5 - 12j = W$$
+            note: "Chaining part (a) into part (b) lets you reuse √Δ directly!"
           - title: "Apply the quadratic formula"
             content: |
-              $$z = \frac{-(3 - 2j) \pm (1 + 2j)}{2j}$$
-              * $z_1 = \dfrac{-2 + 4j}{2j} = \dfrac{-1 + 2j}{j} = 2 + j$
-              * $z_2 = \dfrac{-4}{2j} = \dfrac{-2}{j} = 2j$
+              $$z = \frac{(3 + 2j) \pm (3 - 2j)}{2}$$
+              * $z_1 = \dfrac{6}{2} = 3$
+              * $z_2 = \dfrac{4j}{2} = 2j$
         conclusion: |
-          The square roots of $-3+4j$ are $\pm(1+2j)$, and the solutions of the quadratic are $z_1 = 2 + j$ and $z_2 = 2j$.
+          The square roots of $5 - 12j$ are $\pm(3 - 2j)$, and the solutions of the quadratic are $z_1 = 3$ and $z_2 = 2j$.
 
       - id: qz-cube-root-rotation
         block_type: quiz_question
@@ -351,40 +345,40 @@ sections:
         related_block_id: th-roots-methods
         title: "Generating Another Cube Root by Rotation"
         question: |
-          Verify mentally that $w_0 = 2 - j$ is a cube root of $z = 2 - 11j$. Using rotation by $\frac{2\pi}{3}$, compute the next cube root $w_1 = w_0 \, e^{j 2\pi/3}$ in algebraic form (use `sqrt(...)` and `j`, e.g. `(a + sqrt(3)/2) + j*(b + sqrt(3))`).
-        correct_answer: "(-1 + sqrt(3)/2) + j*(1/2 + sqrt(3))"
+          Verify mentally that $w_0 = 1 - j$ is a cube root of $z = -2 - 2j$. Using rotation by $\frac{2\pi}{3}$, compute the next cube root $w_1 = w_0 \, e^{j 2\pi/3}$ in algebraic form (use `sqrt(...)` and `j`, e.g. `(a + sqrt(3)/2) + j*(b + sqrt(3)/2)`).
+        correct_answer: "(-1/2 + sqrt(3)/2) + j*(1/2 + sqrt(3)/2)"
         math_tolerance: 0.000001
         explanation: |
-          Multiply $w_0 = 2 - j$ by $e^{j 2\pi/3} = -\frac{1}{2} + j\frac{\sqrt{3}}{2}$:
-          $$w_1 = (2 - j)\left(-\frac{1}{2} + j\frac{\sqrt{3}}{2}\right) = \left(-1 + \frac{\sqrt{3}}{2}\right) + j\left(\frac{1}{2} + \sqrt{3}\right).$$
+          Multiply $w_0 = 1 - j$ by $e^{j 2\pi/3} = -\frac{1}{2} + j\frac{\sqrt{3}}{2}$:
+          $$w_1 = (1 - j)\left(-\frac{1}{2} + j\frac{\sqrt{3}}{2}\right) = \left(-\frac{1}{2} + \frac{\sqrt{3}}{2}\right) + j\left(\frac{1}{2} + \frac{\sqrt{3}}{2}\right).$$
           (Remember $j \cdot j = -1$, so $(-j)(j\frac{\sqrt{3}}{2}) = +\frac{\sqrt{3}}{2}$.)
         hints:
           - "Write $e^{j 2\\pi/3}$ in algebraic form: $\\cos(2\\pi/3) + j\\sin(2\\pi/3) = -\\frac{1}{2} + j\\frac{\\sqrt{3}}{2}$."
-          - "Multiply $(2 - j)\\left(-\\frac{1}{2} + j\\frac{\\sqrt{3}}{2}\\right)$ carefully and group real and imaginary parts."
+          - "Multiply $(1 - j)\\left(-\\frac{1}{2} + j\\frac{\\sqrt{3}}{2}\\right)$ carefully and group real and imaginary parts."
 
       - id: deriv-complex-poly-factor
         block_type: derivation
-        title: "Worked Example: Factoring a Complex-Coefficient Cubic (TE2 Problème 3)"
+        title: "Worked Example: Factoring a Complex-Coefficient Cubic"
         problem: |
-          Given that $z_0 = 1 - 2j$ is a root of $P(z) = z^3 + (3 + 2j)z^2 + (1 + 8j)z - 5 + 10j$, factor $P(z)$ completely over $\mathbb{C}$.
+          Given that $z_0 = j$ is a root of $P(z) = z^3 + (2 - j)z^2 + (5 - 2j)z - 5j$, factor $P(z)$ completely over $\mathbb{C}$.
         steps:
           - title: "Check whether the conjugate is a root"
             prompt: "Does the Conjugate Root Theorem apply here?"
             content: |
-              No! $P(z)$ has **complex** coefficients ($3+2j$, $1+8j$, $-5+10j$), so $z_0^* = 1 + 2j$ is **not** guaranteed to be a root. We must divide $P(z)$ by $(z - z_0)$.
-            note: "Assuming z0* is a root when coefficients are complex is one of the costliest TE2 mistakes."
-          - title: "Divide P(z) by (z - (1 - 2j))"
-            prompt: "Match coefficients in (z - (1 - 2j))(z^2 + bz + c)."
+              No! $P(z)$ has **complex** coefficients ($2-j$, $5-2j$, $-5j$), so $z_0^* = -j$ is **not** guaranteed to be a root. We must divide $P(z)$ by $(z - z_0)$.
+            note: "Assuming z0* is a root when coefficients are complex is a classic exam mistake."
+          - title: "Divide P(z) by (z - j)"
+            prompt: "Match coefficients in (z - j)(z^2 + bz + c)."
             content: |
-              * $z^2$ term: $b - (1 - 2j) = 3 + 2j \implies b = 4$.
-              * $z$ term: $c - 4(1 - 2j) = 1 + 8j \implies c = 5$.
-              * Constant check: $-5(1 - 2j) = -5 + 10j$ (matches!).
-              So $P(z) = (z - 1 + 2j)(z^2 + 4z + 5)$.
+              * $z^2$ term: $b - j = 2 - j \implies b = 2$.
+              * $z$ term: $c - 2j = 5 - 2j \implies c = 5$.
+              * Constant check: $-5j = -5j$ (matches!).
+              So $P(z) = (z - j)(z^2 + 2z + 5)$.
           - title: "Factor the remaining quadratic"
             content: |
-              $$\Delta = 4^2 - 4(1)(5) = -4 = (2j)^2 \implies z = \frac{-4 \pm 2j}{2} = -2 \pm j$$
+              $$\Delta = 2^2 - 4(1)(5) = -16 = (4j)^2 \implies z = \frac{-2 \pm 4j}{2} = -1 \pm 2j$$
         conclusion: |
-          $P(z) = (z - 1 + 2j)(z + 2 - j)(z + 2 + j)$.
+          $P(z) = (z - j)(z + 1 - 2j)(z + 1 + 2j)$.
 
       - id: ref-roots-symmetry
         block_type: reflection_rubric
@@ -467,26 +461,26 @@ sections:
 
       - id: deriv-sin-cos-to-amp
         block_type: derivation
-        title: "Worked Example: Sine-Cosine to Amplitude-Phase Form (TE2 Problem 4a)"
+        title: "Worked Example: Sine-Cosine to Amplitude-Phase Form"
         problem: |
-          Rewrite $y_1(t) = \cos(t) - \sqrt{3}\sin(t)$ in amplitude-phase form $y_1(t) = A\sin(t + \phi)$ with $A > 0$ and $\phi \in (-\pi, \pi]$.
+          Rewrite $y_1(t) = \sqrt{3}\cos(3t) - \sin(3t)$ in amplitude-phase form $y_1(t) = A\sin(3t + \phi)$ with $A > 0$ and $\phi \in (-\pi, \pi]$.
         steps:
-          - title: "Read off (a, b) in a sin(t) + b cos(t)"
+          - title: "Read off (a, b) in a sin(3t) + b cos(3t)"
             prompt: "Be careful with the order of terms!"
             content: |
-              $$y_1(t) = \underbrace{(-\sqrt{3})}_{a}\sin(t) + \underbrace{(1)}_{b}\cos(t)$$
-            note: "A classic exam trap is swapping a and b when cos(t) is written first."
+              $$y_1(t) = \underbrace{(-1)}_{a}\sin(3t) + \underbrace{(\sqrt{3})}_{b}\cos(3t)$$
+            note: "A classic exam trap is swapping a and b when cos(3t) is written first."
           - title: "Form z = a + bj and convert to exponential form"
             content: |
-              $$z = -\sqrt{3} + j$$
-              $$A = |z| = \sqrt{(-\sqrt{3})^2 + 1^2} = 2$$
-              Since $\cos\phi = -\frac{\sqrt{3}}{2}$ and $\sin\phi = \frac{1}{2}$ (Quadrant II), $\phi = \frac{5\pi}{6}$.
+              $$z = -1 + j\sqrt{3}$$
+              $$A = |z| = \sqrt{(-1)^2 + (\sqrt{3})^2} = 2$$
+              Since $\cos\phi = -\frac{1}{2}$ and $\sin\phi = \frac{\sqrt{3}}{2}$ (Quadrant II), $\phi = \frac{2\pi}{3}$.
           - title: "Write the amplitude-phase form and sanity-check at t = 0"
             content: |
-              $$y_1(t) = 2\sin\left(t + \frac{5\pi}{6}\right)$$
-              Check at $t = 0$: $2\sin(5\pi/6) = 2(1/2) = 1$, matching $\cos(0) - \sqrt{3}\sin(0) = 1$.
+              $$y_1(t) = 2\sin\left(3t + \frac{2\pi}{3}\right)$$
+              Check at $t = 0$: $2\sin(2\pi/3) = \sqrt{3}$, matching $\sqrt{3}\cos(0) - \sin(0) = \sqrt{3}$.
         conclusion: |
-          $y_1(t) = 2\sin\!\left(t + \frac{5\pi}{6}\right)$.
+          $y_1(t) = 2\sin\!\left(3t + \frac{2\pi}{3}\right)$.
 
       - id: qz-normalize-phase
         block_type: quiz_question
@@ -570,50 +564,50 @@ sections:
           * **Maximum amplitude** $|\underline{A}_1| + |\underline{A}_2|$ occurs when $\underline{A}_1$ and $\underline{A}_2$ are **collinear in the same direction** ($\phi_2 = \phi_1$).
           * **Minimum amplitude** $\big||\underline{A}_1| - |\underline{A}_2|\big|$ occurs when they are **anti-parallel** ($\phi_2 = \phi_1 \pm \pi$).
 
-      - id: plot-superposition-te2
+      - id: plot-superposition-waves
         block_type: function_plot
-        title: "Superposition of Two Waves at ω = 2 (TE2 Problem 5)"
-        description: "y1(t) = 2 sin(2t + 2π/3) and y2(t) = 2√3 sin(2t - π/2) add up to y(t) = 2 sin(2t - 2π/3)."
+        title: "Superposition of Two Waves at ω = 2"
+        description: "y1(t) = 2 sin(2t + 5π/6) and y2(t) = 2 sin(2t - π/2) add up to y(t) = 2 sin(2t - 5π/6)."
         x_min: 0
         x_max: 6.283185
-        y_min: -4
-        y_max: 4
+        y_min: -3.2
+        y_max: 3.2
         x_tick_mode: pi
         x_label: "t"
         y_label: "y(t)"
         functions:
-          - expression: "2*sin(2*x + 2*pi/3)"
+          - expression: "2*sin(2*x + 5*pi/6)"
             label: "y1(t)"
             color: "#3b82f6"
-          - expression: "2*sqrt(3)*sin(2*x - pi/2)"
+          - expression: "2*sin(2*x - pi/2)"
             label: "y2(t)"
             color: "#f59e0b"
-          - expression: "2*sin(2*x - 2*pi/3)"
+          - expression: "2*sin(2*x - 5*pi/6)"
             label: "y1(t) + y2(t)"
             color: "#ef4444"
 
-      - id: deriv-superposition-te2
+      - id: deriv-superposition-phasors
         block_type: derivation
-        title: "Worked Example: Complex-Amplitude Superposition (TE2 Problem 5)"
+        title: "Worked Example: Complex-Amplitude Superposition"
         problem: |
-          Given $y_1(t) = 2\sin\!\left(2t + \frac{2\pi}{3}\right)$ and $y_2(t) = 2\sqrt{3}\sin\!\left(2t - \frac{\pi}{2}\right)$, find $\underline{A}_1$, $\underline{A}_2$, and express $y(t) = y_1(t) + y_2(t)$ in amplitude-phase form.
+          Given $y_1(t) = 2\sin\!\left(2t + \frac{5\pi}{6}\right)$ and $y_2(t) = 2\sin\!\left(2t - \frac{\pi}{2}\right)$, find $\underline{A}_1$, $\underline{A}_2$, and express $y(t) = y_1(t) + y_2(t)$ in amplitude-phase form.
         steps:
           - title: "Write A1 and A2 in exponential and algebraic form"
             prompt: "Read A and φ directly from each sine term, then expand with Euler's formula."
             content: |
-              $$\underline{A}_1 = 2 e^{j \frac{2\pi}{3}} = 2\left(-\frac{1}{2} + j\frac{\sqrt{3}}{2}\right) = -1 + j\sqrt{3}$$
-              $$\underline{A}_2 = 2\sqrt{3}\, e^{-j\frac{\pi}{2}} = -2\sqrt{3}\, j$$
+              $$\underline{A}_1 = 2 e^{j \frac{5\pi}{6}} = 2\left(-\frac{\sqrt{3}}{2} + \frac{1}{2}j\right) = -\sqrt{3} + j$$
+              $$\underline{A}_2 = 2 e^{-j\frac{\pi}{2}} = -2j$$
           - title: "Add the complex amplitudes algebraically"
             content: |
-              $$\underline{A} = \underline{A}_1 + \underline{A}_2 = (-1 + j\sqrt{3}) - 2\sqrt{3}\, j = -1 - j\sqrt{3}$$
+              $$\underline{A} = \underline{A}_1 + \underline{A}_2 = (-\sqrt{3} + j) - 2j = -\sqrt{3} - j$$
           - title: "Convert A back to exponential form"
-            prompt: "Check the quadrant of -1 - j√3 before taking the angle!"
+            prompt: "Check the quadrant of -√3 - j before taking the angle!"
             content: |
-              $$A = |\underline{A}| = \sqrt{(-1)^2 + (-\sqrt{3})^2} = 2$$
-              In Quadrant III ($\cos\phi = -\frac{1}{2}$, $\sin\phi = -\frac{\sqrt{3}}{2}$): $\phi = -\frac{2\pi}{3}$.
-              Thus $\underline{A} = 2 e^{-j\frac{2\pi}{3}}$.
+              $$A = |\underline{A}| = \sqrt{(-\sqrt{3})^2 + (-1)^2} = 2$$
+              In Quadrant III ($\cos\phi = -\frac{\sqrt{3}}{2}$, $\sin\phi = -\frac{1}{2}$): $\phi = -\frac{5\pi}{6}$.
+              Thus $\underline{A} = 2 e^{-j\frac{5\pi}{6}}$.
         conclusion: |
-          $y(t) = 2\sin\!\left(2t - \frac{2\pi}{3}\right)$.
+          $y(t) = 2\sin\!\left(2t - \frac{5\pi}{6}\right)$.
 
       - id: qz-phasor-from-cos
         block_type: quiz_question
@@ -637,17 +631,17 @@ sections:
         question_type: math_expression
         difficulty: 4
         related_block_id: th-phasor-superposition
-        title: "Minimizing Superposition Amplitude (TE2 Problem 4b)"
+        title: "Minimizing Superposition Amplitude"
         question: |
-          Let $y_1(t) = 2\sin\!\left(t + \frac{5\pi}{6}\right)$ and $y_2(t) = 3\sin(t + \theta)$ with $\theta \in (-\pi, \pi]$. Enter the exact value of $\theta$ that **minimizes** the amplitude of $y_1(t) + y_2(t)$ (e.g. `-pi/4`).
-        correct_answer: "-pi/6"
+          Let $y_1(t) = 4\sin\!\left(t - \frac{2\pi}{3}\right)$ and $y_2(t) = 5\sin(t + \theta)$ with $\theta \in (-\pi, \pi]$. Enter the exact value of $\theta$ that **minimizes** the amplitude of $y_1(t) + y_2(t)$ (e.g. `pi/4`).
+        correct_answer: "pi/3"
         math_tolerance: 0.000001
         explanation: |
           To minimize $|\underline{A}_1 + \underline{A}_2|$, the two phasors must point in **opposite** directions ($\theta = \phi_1 \pm \pi$).
-          Since $\phi_1 = \frac{5\pi}{6}$, subtracting $\pi$ gives $\theta = \frac{5\pi}{6} - \pi = -\frac{\pi}{6} \in (-\pi, \pi]$, yielding minimum amplitude $|A_1 - A_2| = |2 - 3| = 1$.
+          Since $\phi_1 = -\frac{2\pi}{3}$, adding $\pi$ gives $\theta = -\frac{2\pi}{3} + \pi = \frac{\pi}{3} \in (-\pi, \pi]$, yielding minimum amplitude $|A_1 - A_2| = |4 - 5| = 1$.
         hints:
           - "By the triangle inequality, $|\\underline{A}_1 + \\underline{A}_2| \\ge ||\\underline{A}_1| - |\\underline{A}_2||$."
-          - "Opposite direction means subtracting (or adding) $\\pi$ from $\\phi_1 = \\frac{5\\pi}{6}$ so $\\theta \\in (-\\pi, \\pi]$."
+          - "Opposite direction means adding (or subtracting) $\\pi$ from $\\phi_1 = -\\frac{2\\pi}{3}$ so $\\theta \\in (-\\pi, \\pi]$."
 
       - id: fc-phasor-bridge
         block_type: flashcard
