@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { PenTool, CheckCircle, ChevronDown, ChevronUp, Lock, Unlock, FileEdit, Code2 } from 'lucide-react';
+import { PenTool, CheckCircle, ChevronDown, ChevronUp, Lock, Unlock, FileEdit, Code2, Eye } from 'lucide-react';
 import type { ReflectionRubricBlock } from '../../types.js';
 import { MathText } from '../MathText.js';
 import { RichMarkdown } from '../RichMarkdown.js';
@@ -27,6 +27,7 @@ export const ReflectionRubricBlockView: React.FC<Props> = ({
   const [isSubmitted, setIsSubmitted] = useState(Boolean(initialNote.trim().length > 0));
   const [checkedCriteria, setCheckedCriteria] = useState<Record<number, boolean>>({});
   const [isExpanded, setIsExpanded] = useState(true);
+  const [showPreview, setShowPreview] = useState(false);
 
   const handleSubmit = () => {
     if (!isPaperMode && !note.trim()) return;
@@ -151,7 +152,19 @@ export const ReflectionRubricBlockView: React.FC<Props> = ({
                 />
               )}
               <div className="flex items-center justify-between text-xs text-slate-500 mt-1.5">
-                <span className="text-[11px] text-slate-400">Auto-saved to local progress</span>
+                <div className="flex items-center space-x-3">
+                  <span className="text-[11px] text-slate-400">Auto-saved to local progress</span>
+                  {!isCodeMode && note.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => setShowPreview((p) => !p)}
+                      className="inline-flex items-center space-x-1 text-[11px] font-medium text-sky-700 hover:text-sky-900 underline transition"
+                    >
+                      <Eye className="w-3 h-3" />
+                      <span>{showPreview ? 'Hide Preview' : 'Preview Math / Markdown'}</span>
+                    </button>
+                  )}
+                </div>
                 {note.trim() && (
                   <button
                     type="button"
@@ -159,6 +172,7 @@ export const ReflectionRubricBlockView: React.FC<Props> = ({
                       setNote('');
                       setIsSubmitted(false);
                       setCheckedCriteria({});
+                      setShowPreview(false);
                       onSaveNote('');
                     }}
                     className="text-[11px] text-slate-400 hover:text-rose-600 underline transition"
@@ -168,6 +182,11 @@ export const ReflectionRubricBlockView: React.FC<Props> = ({
                   </button>
                 )}
               </div>
+              {!isCodeMode && showPreview && note.trim() && (
+                <div className="mt-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-800">
+                  <RichMarkdown content={note} className="text-xs sm:text-sm leading-relaxed" />
+                </div>
+              )}
             </div>
 
             {!isSubmitted && (

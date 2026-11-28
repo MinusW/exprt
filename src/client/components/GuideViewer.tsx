@@ -31,6 +31,8 @@ import { ReflectionRubricBlockView } from './blocks/ReflectionRubricBlockView.js
 import { FeynmanPromptBlockView } from './blocks/FeynmanPromptBlockView.js';
 import { QuizBlockView } from './blocks/QuizBlockView.js';
 import { FlashcardBlockView } from './blocks/FlashcardBlockView.js';
+import { DerivationBlockView } from './blocks/DerivationBlockView.js';
+import { FunctionPlotBlockView } from './blocks/FunctionPlotBlockView.js';
 import { WeakSpotModal } from './WeakSpotModal.js';
 import { SideNotesPanel } from './SideNotesPanel.js';
 
@@ -328,6 +330,8 @@ export const GuideViewer: React.FC<Props> = ({
         {block.block_type === 'media' && <MediaBlockView block={block} />}
         {block.block_type === 'sandbox' && <SandboxBlockView block={block} />}
         {block.block_type === 'simulation' && <SimulationBlockView block={block} />}
+        {block.block_type === 'derivation' && <DerivationBlockView block={block} />}
+        {block.block_type === 'function_plot' && <FunctionPlotBlockView block={block} />}
         {block.block_type === 'reflection_rubric' && (
           <ReflectionRubricBlockView
             block={block}

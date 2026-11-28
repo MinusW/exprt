@@ -620,7 +620,8 @@
                             "multi_select",
                             "fill_in_the_blank",
                             "code_output",
-                            "short_answer"
+                            "short_answer",
+                            "math_expression"
                           ]
                         },
                         "question": {
@@ -645,6 +646,10 @@
                               }
                             }
                           ]
+                        },
+                        "math_tolerance": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
                         },
                         "explanation": {
                           "type": "string",
@@ -720,6 +725,147 @@
                         "block_type",
                         "front",
                         "back"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "$ref": "3/0/properties/id"
+                        },
+                        "title": {
+                          "$ref": "3/0/properties/title"
+                        },
+                        "bookmarkable": {
+                          "$ref": "3/0/properties/bookmarkable"
+                        },
+                        "block_type": {
+                          "type": "string",
+                          "const": "derivation"
+                        },
+                        "problem": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string"
+                              },
+                              "prompt": {
+                                "type": "string"
+                              },
+                              "content": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "note": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "content"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "minItems": 1
+                        },
+                        "conclusion": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "block_type",
+                        "problem",
+                        "steps"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "$ref": "3/0/properties/id"
+                        },
+                        "title": {
+                          "$ref": "3/0/properties/title"
+                        },
+                        "bookmarkable": {
+                          "$ref": "3/0/properties/bookmarkable"
+                        },
+                        "block_type": {
+                          "type": "string",
+                          "const": "function_plot"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "x_min": {
+                          "type": "number",
+                          "default": -6.283185307179586
+                        },
+                        "x_max": {
+                          "type": "number",
+                          "default": 6.283185307179586
+                        },
+                        "y_min": {
+                          "type": "number"
+                        },
+                        "y_max": {
+                          "type": "number"
+                        },
+                        "x_tick_mode": {
+                          "type": "string",
+                          "enum": [
+                            "numeric",
+                            "pi"
+                          ],
+                          "default": "numeric"
+                        },
+                        "x_label": {
+                          "type": "string",
+                          "default": "x"
+                        },
+                        "y_label": {
+                          "type": "string",
+                          "default": "f(x)"
+                        },
+                        "functions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "expression": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "color": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "expression"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "minItems": 1
+                        },
+                        "caption": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "block_type",
+                        "functions"
                       ],
                       "additionalProperties": false
                     }

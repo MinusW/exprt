@@ -288,7 +288,7 @@ Plain-language articulation with 1-click prompt packaging for AI critique:
 ```
 
 ### 9. `quiz_question`
-Diagnostic assessment item testing application and misconceptions, linked to upstream blocks for SRS, with optional step-by-step Socratic `hints`. `explanation` renders full Rich Markdown (lists, tables, syntax-highlighted code, KaTeX) and supports an optional `explanation_diagram` (`{ diagram_type, source, title?, caption? }`) when a visual diagram clarifies the solution:
+Diagnostic assessment item testing application and misconceptions, linked to upstream blocks for SRS, with optional step-by-step Socratic `hints`. Supports `multiple_choice`, `multi_select`, `fill_in_the_blank`, `code_output`, `short_answer`, and **`math_expression`** (client-side $\mathbb{C}$ / $\mathbb{R}$ symbolic/numerical equivalence checking with live KaTeX preview, e.g., `1 + j*sqrt(3)` matches `2*e^(j*pi/3)` within `math_tolerance`, default `1e-6`). `explanation` renders full Rich Markdown (lists, tables, syntax-highlighted code, KaTeX) and supports an optional `explanation_diagram` (`{ diagram_type, source, title?, caption? }`) when a visual diagram clarifies the solution:
 ```json
 {
   "id": "qz-superposition-calc",
@@ -324,6 +324,46 @@ Dedicated interactive 3D flip card for high-frequency mental models, definitions
   "hint": "Think of the relationship between complex amplitude and real probability.",
   "tags": ["quantum-mechanics", "linear-algebra", "postulates"]
 }
+```
+
+### 11. `derivation`
+Progressive step-by-step worked example or mathematical proof where the learner reveals one step at a time (without spoiling the full solution upfront). Ideal for multi-step math derivations, algorithm traces, relational algebra rewrites, and OS/network walkthroughs:
+```yaml
+id: deriv-euler-roots
+block_type: derivation
+title: "Worked Example: Cube Roots of 8j"
+problem: |
+  Find all three complex solutions to $z^3 = 8j$ in exponential and rectangular form.
+steps:
+  - title: "Convert $8j$ to exponential form"
+    prompt: "What are the modulus $r$ and argument $\\theta$ of $8j$?"
+    content: |
+      $$8j = 8 e^{j(\frac{\pi}{2} + 2k\pi)}, \quad k \in \mathbb{Z}$$
+    note: "Always add $+ 2k\\pi$ before dividing the angle by $n = 3$ so you don't miss roots."
+  - title: "Apply De Moivre / $n$-th root formula for $k = 0, 1, 2$"
+    content: |
+      $$z_k = 2 e^{j(\frac{\pi}{6} + \frac{2k\pi}{3})}, \quad k \in \{0, 1, 2\}$$
+conclusion: |
+  The three roots are $z_0 = \sqrt{3} + j$, $z_1 = -\sqrt{3} + j$, and $z_2 = -2j$.
+```
+
+### 12. `function_plot`
+Concise declarative Cartesian SVG plotter for real-valued functions $f(x)$ (supports `sin`, `cos`, `tan`, `exp`, `ln`, `sqrt`, `abs`, `^`, `pi`, `e`, and optional `x_tick_mode: pi` for $\pi/2$-scaled trig/wave axes):
+```yaml
+id: plot-damped-cosine
+block_type: function_plot
+title: "Damped Harmonic Oscillation"
+x_min: 0
+x_max: 12.56637
+x_tick_mode: pi
+x_label: "t"
+y_label: "y(t)"
+functions:
+  - expression: "exp(-0.15*x)*cos(2*x)"
+    label: "e^(-0.15t) cos(2t)"
+  - expression: "exp(-0.15*x)"
+    label: "Envelope +e^(-0.15t)"
+    color: "#94a3b8"
 ```
 
 ---

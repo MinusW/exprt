@@ -16,6 +16,7 @@ import {
   type SimulationBlock,
 } from '../src/schemas/guide.js';
 import { runInDocker, type DockerLanguage } from '../src/server/dockerRunner.js';
+import { evaluateComplexExpression, evaluateRealFunction } from '../src/shared/mathEval.js';
 
 const execFileAsync = promisify(execFile);
 const CACHE_PATH = path.resolve('.validate-cache.json');
@@ -425,6 +426,18 @@ async function validateGuideFile(filePath: string, opts: ValidateOptions): Promi
       }
     }
 
+    if (q.question_type === 'math_expression') {
+      const answers = Array.isArray(q.correct_answer) ? q.correct_answer : [q.correct_answer];
+      for (const ans of answers) {
+        const parsed = evaluateComplexExpression(ans);
+        if (!parsed.ok) {
+          result.errors.push(
+            `[Block '${q.id}'] math_expression correct_answer "${ans}" failed to parse: ${parsed.error}`
+          );
+        }
+      }
+    }
+
     if (!q.hints || q.hints.length < 2) {
       result.warnings.push(
         `[Block '${q.id}'] Quiz has ${q.hints?.length || 0} Socratic hint(s); recommend at least 2.`
@@ -474,10 +487,37 @@ async function validateGuideFile(filePath: string, opts: ValidateOptions): Promi
     }
   }
 
-  // 7. Simulation dry-run checks
+  // 7. Simulation & FunctionPlot dry-run checks
   for (const b of allBlocks) {
     if (b.block_type === 'simulation') {
       validateSimulationBlock(b, result.errors, result.warnings);
+    } else if (b.block_type === 'function_plot') {
+      if (b.x_max <= b.x_min) {
+        result.errors.push(
+          `[Block '${b.id}'] function_plot x_max (${b.x_max}) must be greater than x_min (${b.x_min}).`
+        );
+      }
+      if (b.y_min !== undefined && b.y_max !== undefined && b.y_max <= b.y_min) {
+        result.errors.push(
+          `[Block '${b.id}'] function_plot y_max (${b.y_max}) must be greater than y_min (${b.y_min}).`
+        );
+      }
+      const mid = (b.x_min + b.x_max) / 2;
+      for (const fn of b.functions) {
+        const parseCheck = evaluateComplexExpression(fn.expression, { x: mid });
+        if (!parseCheck.ok && !/NaN|Infinity/i.test(parseCheck.error)) {
+          result.errors.push(
+            `[Block '${b.id}'] function_plot expression "${fn.expression}" failed to parse: ${parseCheck.error}`
+          );
+          continue;
+        }
+        const samples = [b.x_min, mid, b.x_max].map((x) => evaluateRealFunction(fn.expression, x));
+        if (samples.every((y) => !Number.isFinite(y))) {
+          result.warnings.push(
+            `[Block '${b.id}'] function_plot expression "${fn.expression}" returned non-finite/complex values at x_min, mid, and x_max.`
+          );
+        }
+      }
     }
   }
 
@@ -608,6 +648,18 @@ async function validateGuideFile(filePath: string, opts: ValidateOptions): Promi
       }
     } else if (b.block_type === 'feynman_prompt') {
       validateLatexInText(b.prompt, b.id, 'prompt', result.errors);
+    } else if (b.block_type === 'derivation') {
+      validateLatexInText(b.problem, b.id, 'problem', result.errors);
+      if (b.conclusion) validateLatexInText(b.conclusion, b.id, 'conclusion', result.errors);
+      b.steps.forEach((step, idx) => {
+        if (step.title) validateLatexInText(step.title, b.id, `steps[${idx}].title`, result.errors);
+        if (step.prompt) validateLatexInText(step.prompt, b.id, `steps[${idx}].prompt`, result.errors);
+        validateLatexInText(step.content, b.id, `steps[${idx}].content`, result.errors);
+        if (step.note) validateLatexInText(step.note, b.id, `steps[${idx}].note`, result.errors);
+      });
+    } else if (b.block_type === 'function_plot') {
+      if (b.description) validateLatexInText(b.description, b.id, 'description', result.errors);
+      if (b.caption) validateLatexInText(b.caption, b.id, 'caption', result.errors);
     }
   }
 

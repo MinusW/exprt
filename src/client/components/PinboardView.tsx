@@ -7,6 +7,8 @@ import { KrokiBlockView } from './blocks/KrokiBlockView.js';
 import { MediaBlockView } from './blocks/MediaBlockView.js';
 import { SimulationBlockView } from './blocks/SimulationBlockView.js';
 import { FlashcardBlockView } from './blocks/FlashcardBlockView.js';
+import { DerivationBlockView } from './blocks/DerivationBlockView.js';
+import { FunctionPlotBlockView } from './blocks/FunctionPlotBlockView.js';
 
 interface Props {
   bookmarks: BookmarkItem[];
@@ -193,6 +195,8 @@ export const PinboardView: React.FC<Props> = ({
               {item.block.block_type === 'media' && <MediaBlockView block={item.block} />}
               {item.block.block_type === 'simulation' && <SimulationBlockView block={item.block} />}
               {item.block.block_type === 'flashcard' && <FlashcardBlockView block={item.block} />}
+              {item.block.block_type === 'derivation' && <DerivationBlockView block={item.block} />}
+              {item.block.block_type === 'function_plot' && <FunctionPlotBlockView block={item.block} />}
             </div>
           ))}
         </div>

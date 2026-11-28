@@ -5,6 +5,11 @@ import { MathText } from '../MathText.js';
 import { RichMarkdown } from '../RichMarkdown.js';
 import { KrokiBlockView } from './KrokiBlockView.js';
 import { shuffleOptions } from '../../utils/shuffle.js';
+import {
+  areMathExpressionsEquivalent,
+  evaluateComplexExpression,
+  mathExpressionToLatex,
+} from '../../../shared/mathEval.js';
 
 interface Props {
   block: QuizQuestionBlock;
@@ -53,6 +58,13 @@ export const QuizBlockView: React.FC<Props> = ({
       const sortedB = [...correctArr].sort();
       return sortedA.every((val, idx) => val === sortedB[idx]);
     }
+    if (block.question_type === 'math_expression') {
+      return areMathExpressionsEquivalent(
+        textInput,
+        block.correct_answer,
+        block.math_tolerance ?? 1e-6
+      );
+    }
     const cleanUser = (typeof block.question_type === 'string' && ['fill_in_the_blank', 'code_output', 'short_answer'].includes(block.question_type))
       ? textInput.trim().toLowerCase()
       : selectedSingle.trim().toLowerCase();
@@ -99,11 +111,20 @@ export const QuizBlockView: React.FC<Props> = ({
 
   const handleSubmitText = () => {
     if (isSubmitted || !textInput.trim()) return;
-    const cleanUser = textInput.trim().toLowerCase();
-    const cleanExpected = Array.isArray(block.correct_answer)
-      ? block.correct_answer.map((s) => s.trim().toLowerCase())
-      : [String(block.correct_answer).trim().toLowerCase()];
-    const correct = cleanExpected.includes(cleanUser);
+    let correct = false;
+    if (block.question_type === 'math_expression') {
+      correct = areMathExpressionsEquivalent(
+        textInput,
+        block.correct_answer,
+        block.math_tolerance ?? 1e-6
+      );
+    } else {
+      const cleanUser = textInput.trim().toLowerCase();
+      const cleanExpected = Array.isArray(block.correct_answer)
+        ? block.correct_answer.map((s) => s.trim().toLowerCase())
+        : [String(block.correct_answer).trim().toLowerCase()];
+      correct = cleanExpected.includes(cleanUser);
+    }
 
     setIsSubmitted(true);
     onAnswer(textInput.trim(), correct);
@@ -308,10 +329,11 @@ export const QuizBlockView: React.FC<Props> = ({
           </div>
         )}
 
-        {/* 3. Fill in the blank / Code output / Short answer */}
+        {/* 3. Fill in the blank / Code output / Short answer / Math expression */}
         {(block.question_type === 'fill_in_the_blank' ||
           block.question_type === 'code_output' ||
-          block.question_type === 'short_answer') && (
+          block.question_type === 'short_answer' ||
+          block.question_type === 'math_expression') && (
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row gap-2">
               <input
@@ -319,7 +341,11 @@ export const QuizBlockView: React.FC<Props> = ({
                 value={textInput}
                 onChange={(e) => setTextInput(e.target.value)}
                 disabled={isSubmitted}
-                placeholder="Type your answer here..."
+                placeholder={
+                  block.question_type === 'math_expression'
+                    ? 'e.g. 1 + j*sqrt(3) or 2*e^(j*pi/3)'
+                    : 'Type your answer here...'
+                }
                 onKeyDown={(e) => e.key === 'Enter' && handleSubmitText()}
                 className={`flex-1 p-2.5 text-xs sm:text-sm rounded-xl border outline-none font-mono ${
                   isSubmitted
@@ -339,6 +365,34 @@ export const QuizBlockView: React.FC<Props> = ({
                 </button>
               )}
             </div>
+
+            {block.question_type === 'math_expression' && textInput.trim() && (() => {
+              const parsed = evaluateComplexExpression(textInput);
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+                  <div className="flex items-center space-x-2 text-slate-700">
+                    <span className="text-[11px] font-medium text-slate-500">Preview:</span>
+                    <MathText text={`$${mathExpressionToLatex(textInput)}$`} as="span" />
+                  </div>
+                  <span className={`text-[11px] font-mono ${parsed.ok ? 'text-emerald-700' : 'text-rose-600'}`}>
+                    {parsed.ok
+                      ? `= ${parsed.value.re.toFixed(4).replace(/\.?0+$/, '')}${
+                          Math.abs(parsed.value.im) > 1e-9
+                            ? ` ${parsed.value.im >= 0 ? '+' : '-'} ${Math.abs(parsed.value.im).toFixed(4).replace(/\.?0+$/, '')}j`
+                            : ''
+                        }`
+                      : parsed.error}
+                  </span>
+                </div>
+              );
+            })()}
+
+            {block.question_type === 'short_answer' && textInput.includes('$') && (
+              <div className="px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 flex items-center space-x-2">
+                <span className="text-[11px] font-medium text-slate-500">Preview:</span>
+                <MathText text={textInput} as="span" />
+              </div>
+            )}
 
             {isSubmitted && !isCorrect && (
               <div className="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-lg border border-slate-200">

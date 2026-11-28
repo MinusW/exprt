@@ -168,6 +168,7 @@ export const QuizQuestionTypeSchema = z.enum([
   'fill_in_the_blank',
   'code_output',
   'short_answer',
+  'math_expression',
 ]);
 
 export const QuizQuestionBlockSchema = BaseBlockSchema.extend({
@@ -176,6 +177,7 @@ export const QuizQuestionBlockSchema = BaseBlockSchema.extend({
   question: z.string().min(1, 'Quiz question text is required'),
   options: z.array(z.string()).optional(),
   correct_answer: z.union([z.string(), z.array(z.string())]),
+  math_tolerance: z.number().positive().optional(),
   explanation: z.string().min(1, 'Explanation is required'),
   explanation_diagram: AnswerDiagramSchema.optional(),
   hints: z.array(z.string()).optional(),
@@ -192,6 +194,42 @@ export const FlashcardBlockSchema = BaseBlockSchema.extend({
   tags: z.array(z.string()).optional(),
 });
 
+// 11. Progressive Step-by-Step Derivation / Worked Example Block
+export const DerivationStepSchema = z.object({
+  title: z.string().optional(),
+  prompt: z.string().optional(),
+  content: z.string().min(1, 'Derivation step content is required'),
+  note: z.string().optional(),
+});
+
+export const DerivationBlockSchema = BaseBlockSchema.extend({
+  block_type: z.literal('derivation'),
+  problem: z.string().min(1, 'Derivation problem statement is required'),
+  steps: z.array(DerivationStepSchema).min(1, 'At least one derivation step is required'),
+  conclusion: z.string().optional(),
+});
+
+// 12. Declarative Cartesian Function Plot Block
+export const FunctionPlotCurveSchema = z.object({
+  expression: z.string().min(1, 'Function expression f(x) is required'),
+  label: z.string().optional(),
+  color: z.string().optional(),
+});
+
+export const FunctionPlotBlockSchema = BaseBlockSchema.extend({
+  block_type: z.literal('function_plot'),
+  description: z.string().optional(),
+  x_min: z.number().default(-6.283185307179586),
+  x_max: z.number().default(6.283185307179586),
+  y_min: z.number().optional(),
+  y_max: z.number().optional(),
+  x_tick_mode: z.enum(['numeric', 'pi']).default('numeric'),
+  x_label: z.string().default('x'),
+  y_label: z.string().default('f(x)'),
+  functions: z.array(FunctionPlotCurveSchema).min(1, 'At least one function curve is required'),
+  caption: z.string().optional(),
+});
+
 // Discriminated Block Union
 export const GuideBlockSchema = z.discriminatedUnion('block_type', [
   MarkdownBlockSchema,
@@ -204,6 +242,8 @@ export const GuideBlockSchema = z.discriminatedUnion('block_type', [
   FeynmanPromptBlockSchema,
   QuizQuestionBlockSchema,
   FlashcardBlockSchema,
+  DerivationBlockSchema,
+  FunctionPlotBlockSchema,
 ]);
 
 // Flexible Section Schema
@@ -269,6 +309,8 @@ export type ReflectionRubricBlock = z.infer<typeof ReflectionRubricBlockSchema>;
 export type FeynmanPromptBlock = z.infer<typeof FeynmanPromptBlockSchema>;
 export type QuizQuestionBlock = z.infer<typeof QuizQuestionBlockSchema>;
 export type FlashcardBlock = z.infer<typeof FlashcardBlockSchema>;
+export type DerivationBlock = z.infer<typeof DerivationBlockSchema>;
+export type FunctionPlotBlock = z.infer<typeof FunctionPlotBlockSchema>;
 export type GuideBlock = z.infer<typeof GuideBlockSchema>;
 export type GuideSection = z.infer<typeof GuideSectionSchema>;
 export type GuidePhases = z.infer<typeof GuidePhasesSchema>;

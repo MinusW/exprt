@@ -22,8 +22,9 @@ Every quiz should contain a balanced mix of cognitive challenge levels:
 | **Level 3 (Apply)** | Compute, calculate, predict outputs | Compute the updated parameter $\theta_1$ given initial $\theta_0=2$, $\alpha=0.1$, and gradient $\nabla J=3$. |
 | **Level 4–5 (Analyze / Evaluate)** | Diagnose faults, compare trade-offs, troubleshoot | Diagnose whether a model is suffering from vanishing gradients versus dying ReLUs based on activation variance. |
 
-### B. Realistic Distractor Engineering
-Never include frivolous or nonsensical distractors. Every wrong answer must represent a **real, predictable misconception**:
+### B. Prefer Generative Inputs & Realistic Distractor Engineering
+* **Default to generative inputs (`math_expression`, `fill_in_the_blank`, `short_answer`) over `multiple_choice`** whenever the answer is a number, formula, complex expression, or short exact token — this eliminates guessing by elimination.
+* When `multiple_choice` *is* used (e.g., conceptual comparisons or geometric classifications), never include frivolous or weak distractors. Every wrong answer must match the structural form, units, and plausibility of the correct answer and represent a **real, predictable misconception**:
 * **Sign Error Distractor:** Updating $\theta \leftarrow \theta + \alpha \nabla J$ (gradient ascent) instead of $\theta \leftarrow \theta - \alpha \nabla J$ (gradient descent).
 * **Bias Omission Distractor:** Forgetting the additive bias $b$ when calculating $z = \mathbf{w}^T \mathbf{x} + b$.
 * **Shape / Dimensionality Distractor:** Confusing inner product dimension with outer product dimension.
@@ -143,6 +144,22 @@ Every diagnostic quiz question should incorporate an array of 2 to 3 step-by-ste
   "related_block_id": "th-batch-vs-sgd",
   "bookmarkable": true
 }
+```
+
+### Type 5: `math_expression` (Complex / Real Numerical Equivalence)
+Evaluates both the student's expression and `correct_answer` in $\mathbb{C}$ (supporting `j`/`i`, `pi`, `e`, `sqrt`, `sin`, `cos`, `tan`, `exp`, `ln`, `abs`, `arg`, `^`, and implicit multiplication like `2j` or `2*e^(j*pi/3)`) within `math_tolerance` (default `1e-6`), with a live KaTeX preview as the student types:
+```yaml
+id: qz-polar-to-rect
+block_type: quiz_question
+question_type: math_expression
+title: "Exponential to Rectangular Form"
+question: "Express $z = 2e^{j\\pi/3}$ in rectangular form (e.g., `1 + j*sqrt(3)`)."
+correct_answer: "1 + j*sqrt(3)"
+math_tolerance: 0.000001
+explanation: |
+  Using Euler's formula: $2(\cos(\pi/3) + j\sin(\pi/3)) = 2(1/2 + j\sqrt{3}/2) = 1 + j\sqrt{3}$.
+difficulty: 3
+related_block_id: th-euler-form
 ```
 
 ---
