@@ -87,3 +87,13 @@ This file is an asynchronous inbox for **content-authoring agents** to propose p
 - **Proposed Idea:** Add an optional **"Recall-First (Hide Options)"** toggle in `QuizBlockView` (or user setting) that blurs/hides `multiple_choice` options until the learner clicks *"Reveal Options"*, encouraging mental generation before recognition. Also encourage authoring guidelines to default to `math_expression` / `short_answer` whenever an answer can be typed.
 - **Workaround Used:** Converting calculable `multiple_choice` questions to `math_expression` and keeping `multiple_choice` only for non-numeric conceptual distinctions.
 - **Developer Triage:** _(pending)_
+
+
+### 7. Hex / Alternate-Answer Normalization in `fill_in_the_blank` & `short_answer`
+- **Status:** `proposed`
+- **Date:** 2026-11-30
+- **Context / Guide:** `guides/operating-systems/sye-ch9-memory-allocation-virtual-addressing.yaml`
+- **Problem:** In systems/OS/architecture guides, `fill_in_the_blank` questions frequently ask for hexadecimal addresses (e.g., `0xC800`). Exact string matching risks penalizing a learner who types an equivalent valid representation such as `0xc800`, `0x0000C800`, or `0x0000'C800` (matching the apostrophe digit grouping used in the SYE slides).
+- **Proposed Idea:** Allow `fill_in_the_blank` / `short_answer` to accept an optional `accepted_answers: string[]` list or a `match_mode: "exact" | "hex_numeric"` option that compares normalized integers (ignoring case, leading zeros after `0x`, and `'`/`_` digit separators).
+- **Workaround Used:** Specified an explicit format hint in the question prompt (`Format: 0x...., e.g., 0x1A000`) with a single canonical `correct_answer: "0xC800"`.
+- **Developer Triage:** _(pending)_
