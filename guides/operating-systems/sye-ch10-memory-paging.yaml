@@ -1,0 +1,757 @@
+id: sye-ch10-memory-paging
+title: "SYE Ch. 10 — Memory Paging, TLB & Multi-Level Page Tables"
+description: >-
+  Complete, self-contained guide to SYE Chapter 10 (Paging Fundamentals, Virtual Address Bit
+  Decomposition, Single-Level Page Tables & PTEs, Page Table Base Registers CR3/CP15, the TLB &
+  Locality of Reference, Shared Physical Pages & Reentrant Code, Multi-Level Page Tables, and
+  step-by-step hex translation walkthroughs). Written assuming you have not read the slides, with
+  challenging exam-grade problems.
+category: Operating Systems
+track: SYE - Operating Systems
+track_order: 6
+estimated_minutes: 65
+difficulty_level: intermediate
+tags:
+  - operating-systems
+  - paging
+  - page-tables
+  - tlb
+  - mmu
+  - virtual-memory
+prerequisites:
+  - sye-ch9-memory-allocation-virtual-addressing
+sources:
+  - title: "SYE C10 — Memory Paging (Prof. D. Rossier, A. Corbaz, F. Gamba)"
+    url_or_path: sources/SYE-TE1/20251128_SYE_C10_Memory_paging.pdf
+    notes: "Complete Chapter 10 lecture slides & speaker notes (pages 1-15)"
+
+sections:
+  # ==========================================================================
+  # SECTION 1: PAGING FUNDAMENTALS & VIRTUAL ADDRESS DECOMPOSITION
+  # ==========================================================================
+  - id: sec-1-paging-and-address-split
+    title: "1. Paging Fundamentals & Virtual Address Decomposition"
+    blocks:
+      - id: th-paging-fundamentals
+        block_type: markdown
+        title: "Pages, Page Frames & Internal vs. External Fragmentation"
+        content: |
+          In Chapter 9, we saw that allocating an entire process as one contiguous block in RAM leads to **external fragmentation** — free RAM gets shattered into scattered holes too small for incoming processes. **Paging** (*la pagination*) solves this cleanly:
+
+          * **What is a Page?** A fixed-size block of contiguous bytes. Both the process's **virtual address space** (divided into **virtual pages**) and physical **RAM** (divided into identically sized **physical pages / page frames**) are sliced into blocks of the exact same size, numbered `0, 1, 2, ...`.
+          * **Why 4 KB (4096 bytes)?** Empirically, **4 KB** is the standard page size in modern OSes. It strikes a sweet spot between page-table size and wasted space, **and** it matches the standard block size of filesystems (NTFS, ext2fs, reiserfs, etc.), making it fast to transfer a disk block directly into a RAM page frame!
+          * **External Fragmentation $\rightarrow$ Eliminated!** Because allocation in physical RAM always happens in fixed 4 KB units, allocating memory just means grabbing *any* free 4 KB frame anywhere in RAM — no more searching for holes that minimize residues (First-Fit / Best-Fit / Quick-Fit are no longer needed for page frames!).
+          * **Internal Fragmentation $\rightarrow$ Tolerable Residue:** You cannot allocate *less* than one page (4096 bytes). If a process section needs `5000` bytes, the OS must allocate **2 pages** (`8192` bytes), leaving `3192` unused bytes inside the last page. This leftover space *inside* an allocated page is called **internal fragmentation** (*résidu interne*). Because it is bounded by $< 1$ page per region, it is negligible relative to modern RAM sizes.
+
+      - id: th-address-bit-decomposition
+        block_type: markdown
+        title: "How the MMU Splits a Virtual Address: Page Number (n) + Offset (d)"
+        content: |
+          To a running program, a virtual address is still just a normal 32-bit (or 64-bit) integer pointing to a **single byte**. The program never knows its memory is paged! Under the hood, the **MMU** slices every virtual address into **two bit-fields**:
+
+          1. **Offset ($d$, low-order bits):** Identifies the exact byte *inside* the page.
+             * If the page size is $2^k$ bytes, the offset requires exactly **$k$ low-order bits** (`bits[k-1 : 0]`).
+             * **Examples:**
+               * Page size = **4 KB** ($4096 = 2^{12}$ bytes) $\implies$ **$k = 12$ offset bits** (the last **3 hex digits**, `0x000` to `0xFFF`).
+               * Page size = **256 bytes** ($2^8$ bytes) $\implies$ **$k = 8$ offset bits** (the last **2 hex digits**, `0x00` to `0xFF`).
+          2. **Virtual Page Number ($n$ / VPN, high-order bits):** Identifies *which* virtual page contains that byte.
+             * On a $W$-bit architecture, the remaining **$(W - k)$ high-order bits** (`bits[W-1 : k]`) form the page number $n$.
+             * **32-bit + 4 KB pages:** $32 - 12 = \mathbf{20\text{ bits}}$ for $n \implies 2^{20} = \mathbf{1{,}048{,}576\text{ virtual pages}}$.
+             * Total addressable bytes: $2^{20}\text{ pages} \times 2^{12}\text{ bytes/page} = 2^{32}\text{ bytes} = 4\text{ GB}$ (the split never changes the total address space size!).
+
+          ### Concrete Byte-Boundary Intuition (Slide 4, 4 KB Pages)
+          Look at how the upper 20 bits automatically count the page number while the lower 12 bits count `0..4095` inside each page:
+
+          | Virtual Address (Hex) | Decimal Byte | VPN $n$ (Top 20 bits) | Offset $d$ (Low 12 bits) | Meaning |
+          | :--- | :--- | :--- | :--- | :--- |
+          | `0x0000'0000` | `0` | `0` | `0x000` (`0`) | First byte of **Page 0** |
+          | `0x0000'0FFF` | `4095` | `0` | `0xFFF` (`4095`) | Last byte of **Page 0** |
+          | `0x0000'1000` | `4096` | `1` | `0x000` (`0`) | First byte of **Page 1** |
+          | `0x0000'1FFF` | `8191` | `1` | `0xFFF` (`4095`) | Last byte of **Page 1** |
+          | `0x0000'2000` | `8192` | `2` | `0x000` (`0`) | First byte of **Page 2** |
+
+      - id: diag-va-bit-split
+        block_type: kroki
+        diagram_type: mermaid
+        title: "32-bit Virtual Address Bit Decomposition (4 KB Pages)"
+        caption: "The MMU splits a 32-bit virtual address into a 20-bit Virtual Page Number (VPN) and a 12-bit byte offset. The offset passes through to the physical address untouched."
+        source: |
+          flowchart LR
+            subgraph VA ["32-bit Virtual Address (e.g., 0x0000'1A4F)"]
+              VPN["Bits [31:12] — 20 bits<br/>Virtual Page Number n = 0x00001<br/>(2^20 = 1,048,576 pages)"]
+              OFF["Bits [11:0] — 12 bits<br/>Offset d = 0xA4F<br/>(2^12 = 4,096 bytes/page)"]
+            end
+
+            PT["Page Table Lookup<br/>PT[n] → Physical Frame p"]
+
+            subgraph PA ["32-bit Physical Address"]
+              PFN["Bits [31:12] — 20 bits<br/>Physical Frame Number p"]
+              POFF["Bits [11:0] — 12 bits<br/>Offset d = 0xA4F (UNCHANGED)"]
+            end
+
+            VPN --> PT --> PFN
+            OFF -->|"Copied verbatim"| POFF
+
+            classDef virt fill:#f0f9ff,stroke:#0284c7,stroke-width:1.5px;
+            classDef off fill:#fef3c7,stroke:#d97706,stroke-width:1.5px;
+            classDef pt fill:#ede9fe,stroke:#6366f1,stroke-width:2px;
+            classDef phys fill:#ecfdf5,stroke:#059669,stroke-width:1.5px;
+
+            class VPN virt;
+            class OFF,POFF off;
+            class PT pt;
+            class PFN phys;
+
+  # ==========================================================================
+  # SECTION 2: SINGLE-LEVEL PAGE TABLES, PTEs & HARDWARE BASE REGISTERS
+  # ==========================================================================
+  - id: sec-2-single-level-page-tables
+    title: "2. Single-Level Page Tables, PTEs & Hardware Base Registers"
+    blocks:
+      - id: th-single-level-pt
+        block_type: markdown
+        title: "How Single-Level Translation Works (Slides 5–7 & 10)"
+        content: |
+          A **page table** (*table des pages*) is simply an array stored in **physical RAM** (one private page table per process). Each element of the array is called a **PTE (Page Table Entry)**, typically **32 bits (4 bytes)** wide on a 32-bit architecture.
+
+          ### What Lives Inside a PTE?
+          * **Physical Page Frame Number ($p$ / PFN):** The physical frame storing this virtual page's data.
+          * **Control & Protection Flags:** Access rights (Read / Write / Execute, User vs. Kernel), **Present bit** (is the page currently in RAM or swapped out on disk?), **Dirty/Modified bit** (has this page been written to?), etc.
+          * **What is NOT stored in a PTE:** The byte offset $d$! Because translation operates at page granularity and virtual/physical pages have the exact same size, the offset $d$ is **never stored in the page table and never modified**.
+
+          ### Step-by-Step Translation Algorithm
+          1. Split virtual address into `(n, d)`.
+          2. Read the **Page Table Base Register** in the CPU to find the **physical start address** of the current process's page table:
+             * **x86 / Pentium:** **`CR3`** register
+             * **ARM:** **`CP15:c1`** (TTBR / system control coprocessor)
+          3. Compute the physical address of the $n$-th PTE: $\text{PTE\_Addr} = \text{PT\_Base} + n \times \text{sizeof(PTE)}$.
+          4. Fetch `PTE` from physical RAM and extract the physical frame number **$p$**.
+          5. Concatenate $(p, d)$ to form the final physical address: $\text{PA} = (p \ll k) \mid d$.
+
+          ### Worked Mini-Example (Slide 7: 256-Byte Pages)
+          Suppose page size = **256 bytes** ($2^8 \implies k = 8$ bits = **2 hex digits** for offset), and the page table contains: `PT[0]=7, PT[1]=0, PT[2]=1, PT[3]=4, PT[4]=8, PT[5]=6`.
+          Translate virtual address **`0x524`**:
+          1. Split off the low 2 hex digits (8 bits): offset $d = \texttt{0x24}$, virtual page number $n = \texttt{0x5}$.
+          2. Look up `PT[5]` $\implies$ physical page frame $p = \texttt{0x6}$.
+          3. Recombine $(p, d) \implies$ physical address = **`0x624`**!
+
+          ### The 2× Memory Access Penalty (Slide 10)
+          Notice the hidden performance disaster of naive paging: **every single CPU memory load/store now requires TWO physical RAM accesses**:
+          1. **RAM Access #1:** Read the PTE from the page table in physical RAM.
+          2. **RAM Access #2:** Read/write the actual target byte at physical address `(p, d)`.
+
+          Without hardware caching, paging would make every program roughly **2× slower** than a non-MMU system! That is why every MMU pairs page tables with a **TLB**.
+
+      - id: diag-single-level-walk
+        block_type: kroki
+        diagram_type: mermaid
+        title: "Single-Level Page Table Walk (CR3 / CP15:c1 → PTE → Physical RAM)"
+        caption: "Each context switch reloads the Page Table Base Register (CR3 / CP15:c1) with the incoming process's physical page-table address. Without a TLB, every memory access hits RAM twice."
+        source: |
+          flowchart LR
+            CPU["CPU Virtual Address<br/>(n | d)"] --> Split{"MMU Split"}
+            CR3["Page Table Base Register<br/>x86: CR3 / ARM: CP15:c1<br/>(Physical Address!)"] --> PT
+
+            subgraph RAM1 ["RAM Access #1: Page Table"]
+              PT["Page Table in Physical RAM<br/>Index n → PTE[n] = (p, flags)"]
+            end
+
+            Split -->|"VPN n"| PT
+            PT -->|"PFN p"| Combine["Physical Address<br/>(p | d)"]
+            Split -->|"Offset d (unchanged)"| Combine
+
+            subgraph RAM2 ["RAM Access #2: Data"]
+              Data["Target Physical Frame p<br/>Byte at offset d"]
+            end
+
+            Combine --> Data
+
+            classDef cpu fill:#ede9fe,stroke:#6366f1,stroke-width:1.5px;
+            classDef reg fill:#fef3c7,stroke:#d97706,stroke-width:1.5px;
+            classDef ram fill:#ecfdf5,stroke:#059669,stroke-width:1.5px;
+
+            class CPU,Split,Combine cpu;
+            class CR3 reg;
+            class PT,Data ram;
+
+  # ==========================================================================
+  # SECTION 3: THE TLB & SHARED PHYSICAL PAGES
+  # ==========================================================================
+  - id: sec-3-tlb-and-shared-pages
+    title: "3. Accelerating Translation (TLB) & Sharing Physical Pages"
+    blocks:
+      - id: th-tlb-mechanics
+        block_type: markdown
+        title: "The TLB (Translation Look-aside Buffer) & Locality of Reference (Slide 8)"
+        content: |
+          To eliminate the 2× (or worse, in multi-level paging, 3×–5×!) RAM-access penalty, CPUs include a fast associative hardware cache called the **TLB (Translation Look-aside Buffer)**.
+
+          ### How the TLB Works
+          * **Associative Table:** Stores recently used `(Virtual Page Number n → Physical Frame Number p)` pairs (cached PTEs, living in the fast L2/L3 cache hierarchy). Because it is *associative*, the MMU checks all entries in parallel by VPN `n` in a few nanoseconds.
+          * **TLB Hit (Fast Path):** The MMU finds `n` in the TLB immediately $\rightarrow$ gets `p` without touching the page table in RAM! Total RAM accesses = **1** (only the actual data byte).
+          * **TLB Miss (Slow Path):** `n` is not in the TLB $\rightarrow$ the MMU walks the page table in physical RAM to fetch the PTE, **copies the PTE into the TLB** (evicting an older entry via a replacement algorithm if full), and then accesses the target byte in RAM.
+
+          ### Why Does the TLB Achieve >98% Hit Rate?
+          Programs do not jump randomly across all 4 GB of RAM on every instruction. They exhibit strong **locality of reference**:
+          * Code is structured into functions and loops; while executing a loop or accessing local stack variables, the CPU repeatedly references instructions and data inside the **same single 4 KB page** (or tiny working set of pages) thousands of times before moving on.
+          * Once the first access loads that page's PTE into the TLB, the next thousands of accesses all **hit the TLB**!
+
+          > [!WARNING]
+          > **Critical Context-Switch Rule (Slide 8):** Because TLB entries map `(VPN → PFN)` for the *currently running process*, **the TLB must be flushed on every process context switch** (when reloading `CR3` / `CP15:c1`). If the OS forgot to flush the TLB, Process B could hit Process A's cached translation for the same virtual address and silently read/corrupt Process A's physical RAM!
+
+      - id: th-shared-pages-reentrant
+        block_type: markdown
+        title: "Shared Physical Pages, ELF Loader & Reentrant Code (Slide 9)"
+        content: |
+          Suppose 50 processes are running on Linux, and every single one uses the C standard library (`libc`, e.g., `printf`, syscall wrappers) and maps the OS kernel in its upper virtual space. Must RAM store **50 separate copies** of `libc` and **50 copies** of the kernel?
+
+          **No!** Because paging maps virtual pages to physical frames via per-process page tables, **multiple processes can point their page-table entries to the exact same physical frames** — sharing code and kernel data with **zero RAM duplication**!
+
+          ### Key Rules of Shared Pages (Slide 9)
+          1. **Private vs. Shared Sections:**
+             * **Shared physical frames:** Kernel code & kernel data (mapped identically into every process's kernel space) and shared library code (e.g., `libc` `.text`).
+             * **Private physical frames:** Each process keeps its **own separate physical frames** for its **Stack, Heap, BSS, and Data** so processes never overwrite each other's variables.
+          2. **Role of the OS Loader (ELF):** At process startup, the loader parses the **ELF binary** header to determine which already-loaded shared physical pages (libraries) should be mapped into the new process's page table.
+          3. **Concurrency Requirement — Reentrant Code:** When multiple processes execute the exact same shared code concurrently, the functions must be **reentrant** (*code réentrant*) — designed so concurrent invocations do not corrupt shared global state or resources (using per-process stack/data and proper synchronization for any shared resource).
+
+      - id: diag-tlb-and-shared-pages
+        block_type: kroki
+        diagram_type: mermaid
+        title: "TLB Fast Path & Shared Physical Pages Across Two Processes"
+        caption: "Left: TLB hits bypass RAM page-table walks (>98% of accesses). Right: Process A and Process B share identical physical frames for Kernel and libc code while keeping Stack/Heap/Data private."
+        source: |
+          flowchart LR
+            subgraph TLBFlow ["MMU Lookup with TLB"]
+              direction TB
+              VA["Virtual Addr (n, d)"] --> TLB{"TLB Associative Lookup"}
+              TLB -->|"HIT (>98%)"| Fast["Direct PA (p, d)<br/>1 RAM access total"]
+              TLB -->|"MISS (<2%)"| Walk["Walk Page Table in RAM<br/>Cache PTE in TLB"]
+              Walk --> Fast
+            end
+
+            subgraph Sharing ["Shared Physical Frames (Slide 9)"]
+              direction TB
+              PA["Process A Page Table<br/>Kernel / libc / Private Data A"]
+              PB["Process B Page Table<br/>Kernel / libc / Private Data B"]
+              RAMK["Physical RAM: OS Kernel<br/>(1 shared copy)"]
+              RAMC["Physical RAM: Shared Code (libc)<br/>(1 copy — must be REENTRANT)"]
+              RAMA["Physical RAM: Data/Heap/Stack A"]
+              RAMB["Physical RAM: Data/Heap/Stack B"]
+              PA --> RAMK
+              PB --> RAMK
+              PA --> RAMC
+              PB --> RAMC
+              PA --> RAMA
+              PB --> RAMB
+            end
+
+            classDef fast fill:#ecfdf5,stroke:#059669,stroke-width:2px;
+            classDef slow fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px;
+            classDef shared fill:#ede9fe,stroke:#6366f1,stroke-width:1.5px;
+            classDef priv fill:#f0f9ff,stroke:#0284c7,stroke-width:1.5px;
+
+            class Fast,TLB fast;
+            class Walk slow;
+            class RAMK,RAMC shared;
+            class PA,PB,RAMA,RAMB priv;
+
+  # ==========================================================================
+  # SECTION 4: MULTI-LEVEL PAGE TABLES (SOLVING THE 4 MB CRISIS)
+  # ==========================================================================
+  - id: sec-4-multilevel-paging
+    title: "4. Multi-Level Page Tables: Solving the 4 MB Page-Table Crisis"
+    blocks:
+      - id: th-multilevel-motivation
+        block_type: markdown
+        title: "Why Single-Level Page Tables Break Down (Slides 11–13)"
+        content: |
+          Let's do the math on a **single-level** page table for a 32-bit OS with 4 KB pages and 4-byte PTEs:
+          $$\text{Single-Level Page Table Size} = 2^{20}\text{ entries} \times 4\text{ bytes/PTE} = \mathbf{4\text{ MB per process!}}$$
+
+          That creates a **catastrophic irony**:
+          * Even if a tiny process only uses 16 KB of RAM, its single-level page table must hold all $1{,}048{,}576$ possible entries **contiguously in physical RAM** — forcing the OS to hunt for a **contiguous 4 MB hole** for every single process! We are right back to the exact contiguous-allocation fragmentation crisis we invented paging to escape!
+          * Worse, 100 running processes would waste **400 MB of RAM** on page tables alone, mostly filled with empty/unmapped entries!
+
+          ### The 2-Level Solution: "Paginate the Page Table Itself!"
+          Instead of one giant 4 MB array, we split the 20-bit VPN into **two 10-bit indices**, giving the classic 32-bit **`(10 | 10 | 12)`** layout:
+
+          | Field | Bits | Bit Range | Number of Entries / Bytes | Role |
+          | :--- | :--- | :--- | :--- | :--- |
+          | **L1 Index (`i1` / `p1`)** | 10 bits | `[31:22]` | $2^{10} = 1024$ entries (**PDEs**) | Indexes into **Level-1 Table (Page Directory / TP1)** |
+          | **L2 Index (`i2` / `p2`)** | 10 bits | `[21:12]` | $2^{10} = 1024$ entries (**PTEs**) | Indexes into **Level-2 Table (Page Table / TP2)** |
+          | **Offset (`d`)** | 12 bits | `[11:0]` | $2^{12} = 4096$ bytes | Byte position inside the final 4 KB physical page frame |
+
+          ### Two Magical Properties of `(10 | 10 | 12)`
+          1. **Every Table Fits in Exactly ONE 4 KB Page Frame!**
+             $$1024\text{ entries} \times 4\text{ bytes/entry} = \mathbf{4096\text{ bytes} = 4\text{ KB}}$$
+             No contiguous multi-megabyte holes are ever needed — both the L1 Page Directory and every L2 Page Table are allocated as ordinary 4 KB physical frames!
+          2. **Massive RAM Savings on Sparse Address Spaces:**
+             * Total addressable capacity is identical ($1024 \times 1024 = 2^{20}$ pages), **but** you only allocate L2 tables for virtual 4 MB regions that the process *actually uses*!
+             * If an L1 entry (`PDE`) is marked invalid/empty, the entire 4 MB virtual range it covers consumes **0 bytes** of L2 page tables! A small process might need only 1 L1 table (4 KB) + 2 or 3 L2 tables (8–12 KB) = **12–16 KB total** instead of **4 MB**!
+
+          ### The Trade-Off & On-Demand Paging
+          * **Extra Indirection:** On a TLB miss, hardware now performs **2 page-table walks** (L1 PDE $\rightarrow$ L2 PTE) before reading the data byte (**3 RAM accesses total**). Because the TLB caches translations (achieving $>98\%$ hit rate), this extra indirection is almost invisible in practice.
+          * **Terminology (Slide 13):** Windows/x86 call L1 the **Page Directory** (holding **PDEs**, pointed to by `CR3` = Page Directory Base Register) and L2 the **Page Table** (holding **PTEs**), pointing to a **Page Frame** identified by its **PFN** (*Page Frame Number*).
+          * **On-Demand Paging (Slide 13 preview):** Modern OSes don't even load all of a process's pages into RAM at startup — pages are allocated and loaded lazily only when first accessed (covered in Chapter 11).
+
+      - id: diag-two-level-paging
+        block_type: kroki
+        diagram_type: mermaid
+        title: "2-Level Paging Architecture: (10 | 10 | 12) Translation Pipeline"
+        caption: "CR3 points to the single 4 KB Page Directory (L1). PDE[i1] gives the physical frame of the 4 KB Page Table (L2). PTE[i2] gives the target data Page Frame (PFN), combined with offset d."
+        source: |
+          flowchart LR
+            subgraph VA ["32-bit Virtual Address (10 | 10 | 12)"]
+              I1["i1: bits [31:22]<br/>10 bits (0..1023)"]
+              I2["i2: bits [21:12]<br/>10 bits (0..1023)"]
+              D["d: bits [11:0]<br/>12 bits (0..4095)"]
+            end
+
+            CR3["CR3 Register<br/>(Physical Base of L1)"] --> L1
+            L1["Level 1: Page Directory (TP1)<br/>1024 PDEs × 4 B = 4 KB<br/>PDE[i1] → L2 Frame Base"]
+            L2["Level 2: Page Table (TP2)<br/>1024 PTEs × 4 B = 4 KB<br/>PTE[i2] → Target PFN"]
+            PF["Target Physical Frame (4 KB)<br/>Byte at (PFN << 12) | d"]
+
+            I1 --> L1
+            L1 -->|"PFN of L2"| L2
+            I2 --> L2
+            L2 -->|"Target PFN"| PF
+            D -->|"Offset d"| PF
+
+            classDef va fill:#f0f9ff,stroke:#0284c7,stroke-width:1.5px;
+            classDef reg fill:#fef3c7,stroke:#d97706,stroke-width:1.5px;
+            classDef tbl fill:#ede9fe,stroke:#6366f1,stroke-width:2px;
+            classDef phys fill:#ecfdf5,stroke:#059669,stroke-width:1.5px;
+
+            class I1,I2,D va;
+            class CR3 reg;
+            class L1,L2 tbl;
+            class PF phys;
+
+  # ==========================================================================
+  # SECTION 5: WORKED MULTI-LEVEL PAGING DERIVATIONS (SLIDES 14 & 15)
+  # ==========================================================================
+  - id: sec-5-worked-derivations
+    title: "5. Step-by-Step Worked Exercises (Slides 14 & 15)"
+    blocks:
+      - id: deriv-slide14-2level
+        block_type: derivation
+        title: "Worked Example 1 (Slide 14): 2-Level (10 | 10 | 12) Trace of 0x00A0'0045"
+        problem: |
+          A 2-level paging system uses **`(10 | 10 | 12)`** virtual addressing with **4-byte PTEs** (at both L1 and L2). A process accesses virtual address **`0x00A0'0045`**.
+          Given:
+          * L1 table starts at physical address **`0x0000'4000`**
+          * Required L2 table is at physical address **`0x0010'0000`**
+          * Target physical data page is at **`0x0400'0000`**
+
+          Find: (1) Physical address & content of the L1 PTE, (2) Physical address & content of the L2 PTE, and (3) Final physical address.
+        steps:
+          - title: "Step 1 — Convert 0x00A0'0045 to 32-bit binary and slice (10 | 10 | 12)"
+            prompt: "Write `0x00A0'0045` in binary and split bits `[31:22]`, `[21:12]`, and `[11:0]`."
+            content: |
+              Hex `00A0'0045` in 32-bit binary:
+              `0000 0000 1010 0000 0000 0000 0100 0101`
+
+              Slicing **`(10 | 10 | 12)`**:
+              * **L1 index `i1` (`bits[31:22]`):** `0000000010`₂ = **`2`** (`0x002`)
+              * **L2 index `i2` (`bits[21:12]`):** `1000000000`₂ = **`512`** (`0x200`)
+              * **Offset `d` (`bits[11:0]`):** `0000 0100 0101`₂ = **`0x045`** (`69` decimal)
+
+              *Sanity check:* $(2 \ll 22) + (512 \ll 12) + \texttt{0x045} = \texttt{0x0080'0000} + \texttt{0x0020'0000} + \texttt{0x0045} = \texttt{0x00A0'0045}$ ✓
+            note: "Never assume hex digits align with 10-bit indices! The nibble `A` (`1010₂`) splits right in half: `10` goes to `i1` and `10` goes to `i2`!"
+          - title: "Step 2 — Compute L1 PTE physical address and its content"
+            prompt: "Apply `L1_base + i1 * 4` and determine the PFN of the L2 table at `0x0010'0000`."
+            content: |
+              * **L1 PTE physical address:**
+                $$\texttt{0x0000'4000} + (2 \times 4) = \mathbf{\texttt{0x0000'4008}}$$
+              * **L1 PTE content:** Points to L2 table at physical `0x0010'0000`, whose Page Frame Number is:
+                $$\text{PFN}_{L2} = \texttt{0x0010'0000} \gg 12 = \mathbf{\texttt{0x00100}}\text{ (256 decimal)}$$
+                *(Stored in the upper 20 bits of the 32-bit PDE, with present/permission flags in bits `[11:0]`.)*
+          - title: "Step 3 — Compute L2 PTE physical address and its content"
+            prompt: "Apply `L2_base + i2 * 4` with `i2 = 512 (0x200)`."
+            content: |
+              * **L2 PTE physical address:**
+                $$\texttt{0x0010'0000} + (512 \times 4) = \texttt{0x0010'0000} + 2048 = \texttt{0x0010'0000} + \texttt{0x0800} = \mathbf{\texttt{0x0010'0800}}$$
+              * **L2 PTE content:** Points to target physical page `0x0400'0000`, whose Page Frame Number is:
+                $$\text{PFN}_{\text{data}} = \texttt{0x0400'0000} \gg 12 = \mathbf{\texttt{0x04000}}\text{ (16,384 decimal)}$$
+          - title: "Step 4 — Combine target physical page base with offset d"
+            prompt: "Remember: offset `d` is unchanged during translation."
+            content: |
+              $$\text{PA} = \texttt{0x0400'0000} + \texttt{0x045} = \mathbf{\texttt{0x0400'0045}}$$
+        conclusion: |
+          **Summary:** L1 PTE at **`0x0000'4008`** (PFN `0x100`), L2 PTE at **`0x0010'0800`** (PFN `0x4000`), final physical address = **`0x0400'0045`**.
+
+      - id: deriv-slide15-custom-2level
+        block_type: derivation
+        title: "Worked Example 2 (Slide 15): Custom (8 | 4 | 8) 2-Level Table Sketch & Sizing"
+        problem: |
+          A 2-level paging system uses a **20-bit** virtual address split as **`(8 | 4 | 8)`** with **8-bit (1-byte) PTEs**.
+          Virtual address **`0x02F09`** (`0x2F09`) translates to physical address **`521`** (decimal), and its required L2 table starts at physical address **`1024`** (decimal).
+
+          Find: (1) The exact L1 and L2 table entries used, and (2) The size in bytes of each table.
+        steps:
+          - title: "Step 1 — Slice 0x02F09 into (8 | 4 | 8) and determine the page size"
+            prompt: "How big is a page when offset = 8 bits? And what are `i1`, `i2`, and `d`?"
+            content: |
+              * **Page size:** $2^8 = \mathbf{256\text{ bytes}}$ (2 hex digits for offset!).
+              * Because `(8 | 4 | 8)` aligns cleanly on hex nibbles (2 hex digits | 1 hex digit | 2 hex digits):
+                * **`i1` (8 bits):** `0x02` = **`2`**
+                * **`i2` (4 bits):** `0xF` = **`15`**
+                * **`d` (8 bits):** `0x09` = **`9`**
+          - title: "Step 2 — Convert physical addresses 521 and 1024 into Page Frame Numbers (÷ 256)"
+            prompt: "Divide `521` and `1024` by the page size `256` to find their PFNs (and verify the remainder of `521` matches `d = 9`!)."
+            content: |
+              * **Target physical address `521`:**
+                $$521 = 2 \times 256 + 9 \implies \text{Target PFN} = \mathbf{2},\quad \text{offset } d = 9\text{ (matches 0x09 }\checkmark\text{)}$$
+              * **L2 table physical address `1024`:**
+                $$1024 = 4 \times 256 + 0 \implies \text{L2 PFN} = \mathbf{4}\text{ (`0x400`)}$$
+          - title: "Step 3 — Populate the L1 and L2 page table entries"
+            prompt: "What value is stored in `L1[2]` and in `L2[15]`?"
+            content: |
+              * **L1 Table** at index **`i1 = 2`** stores **`4`** (PFN of the L2 table at `4 × 256 = 1024`).
+              * **L2 Table** (at physical `1024 = 0x400`) at index **`i2 = 15`** (byte address `1024 + 15 × 1 = 1039 = 0x40F`) stores **`2`** (PFN of target physical page `2 × 256 = 512`, giving `512 + 9 = 521`).
+          - title: "Step 4 — Compute the size of each page table"
+            prompt: "Multiply `2^(index_bits) × sizeof(PTE)` for L1 (`8` bits) and L2 (`4` bits)."
+            content: |
+              * **L1 Table size:** $2^8\text{ entries} \times 1\text{ byte/PTE} = \mathbf{256\text{ bytes}}$ (exactly 1 page!)
+              * **L2 Table size:** $2^4\text{ entries} \times 1\text{ byte/PTE} = \mathbf{16\text{ bytes}}$
+        conclusion: |
+          **Summary:** `L1[2] = 4` (L1 size = **256 B**), `L2[15] = 2` (L2 size = **16 B**).
+
+  # ==========================================================================
+  # SECTION 6: CHALLENGING DIAGNOSTIC ASSESSMENT, SYNTHESIS & FLASHCARDS
+  # ==========================================================================
+  - id: sec-6-challenging-assessment
+    title: "6. Challenging Exam-Grade Questions, Synthesis & Flashcards"
+    blocks:
+      - id: qz-internal-fragmentation-calc
+        block_type: quiz_question
+        question_type: fill_in_the_blank
+        difficulty: 3
+        related_block_id: th-paging-fundamentals
+        title: "Internal Fragmentation Under 8 KB Paging"
+        question: |
+          A 32-bit OS uses **8 KB** pages ($2^{13}$ bytes). A process has a `Code` segment of **18 KB** and a `Stack` segment of **5 KB**, mapped in separate virtual page ranges.
+
+          How many total **KB** of **internal fragmentation** are wasted across these two segments? (Enter an integer only, e.g., `4`.)
+        correct_answer: "9"
+        hints:
+          - "Remember: the OS can only allocate whole **8 KB** pages for each separate segment."
+          - "Compute $\\lceil 18 / 8 \\rceil \\times 8 - 18$ for `Code`, and $\\lceil 5 / 8 \\rceil \\times 8 - 5$ for `Stack`, then sum the wasted KB."
+        explanation: |
+          Paging eliminates *external* fragmentation, but every allocated region rounds up to a whole multiple of the page size (8 KB):
+          * **`Code` (18 KB):** Needs $\lceil 18 / 8 \rceil = 3$ pages $= 24\text{ KB} \implies 24 - 18 = \mathbf{6\text{ KB}}$ wasted.
+          * **`Stack` (5 KB):** Needs $\lceil 5 / 8 \rceil = 1$ page $= 8\text{ KB} \implies 8 - 5 = \mathbf{3\text{ KB}}$ wasted.
+          * **Total internal fragmentation:** $6 + 3 = \mathbf{9\text{ KB}}$ (`9216` bytes).
+
+      - id: qz-non-aligned-single-level
+        block_type: quiz_question
+        question_type: fill_in_the_blank
+        difficulty: 4
+        related_block_id: th-address-bit-decomposition
+        title: "Single-Level Translation with Non-Hex-Aligned 1 KB Pages"
+        question: |
+          A 32-bit system uses **1 KB** ($2^{10}$-byte) pages with a single-level page table containing:
+          `PT[5] = 0x12`, `PT[6] = 0x09`, `PT[7] = 0x1F`.
+
+          Translate virtual address **`0x1B3A`** into its exact hexadecimal **physical address** (format: `0x....`, e.g., `0x1A2B`).
+        correct_answer: "0x273A"
+        hints:
+          - "Watch out! `1 KB = 2^10` bytes means a **10-bit offset** (`bits[9:0]`), which does NOT align with 4-bit hex digits — convert `0x1B3A` to binary first!"
+          - "In binary, `0x1B3A` is `0001 1011 0011 1010`. Split into the top bits (`VPN`) and bottom 10 bits (`offset`)."
+          - "Look up `PT[VPN]`, shift that PFN left by 10 bits (`PFN << 10`), and OR with the 10-bit offset."
+        explanation: |
+          Because page size $= 1\text{ KB} = 2^{10}$ bytes, the offset is **10 bits** (`bits[9:0]`):
+          1. Convert `0x1B3A` to 16-bit binary: `0001 1011 0011 1010`
+          2. Split at bit 10:
+             * **VPN `n` (`bits[15:10]`):** `000110`₂ = **`6`** (`6 × 1024 = 0x1800`)
+             * **Offset `d` (`bits[9:0]`):** `11 0011 1010`₂ = **`0x33A`** (`0x1800 + 0x33A = 0x1B3A` ✓)
+          3. Look up **`PT[6] = 0x09`** (`9` decimal, binary `001001`₂).
+          4. Concatenate `(p << 10) | d`:
+             * `001001`₂ followed by `11 0011 1010`₂ = `0010 0111 0011 1010`₂ = **`0x273A`** (equivalently `9 × 0x400 + 0x33A = 0x2400 + 0x33A = 0x273A`).
+
+      - id: qz-tlb-eat-2level
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 4
+        related_block_id: th-tlb-mechanics
+        title: "Effective Access Time (EAT) with TLB & 2-Level Paging"
+        question: |
+          A system uses **2-level paging** with a sequential TLB lookup:
+          * TLB lookup latency = **5 ns**
+          * Physical RAM access latency = **50 ns**
+          * TLB hit rate = **98%**
+
+          On a TLB hit, the CPU checks the TLB and then reads the data from RAM (`5 + 50 = 55 ns`). On a TLB miss, the CPU checks the TLB, walks **both** L1 and L2 tables in RAM, and then reads the data from RAM. What is the **Effective Access Time (EAT)**?
+        options:
+          - "57.0 ns"
+          - "56.0 ns"
+          - "52.0 ns"
+          - "155.0 ns"
+        correct_answer: "57.0 ns"
+        hints:
+          - "How many physical RAM accesses occur on a TLB **miss** in a **2-level** page table? (Count L1 + L2 + Data!)"
+          - "Compute `MissTime = 5 ns (TLB) + 3 × 50 ns (RAM) = 155 ns`."
+          - "Apply $\\text{EAT} = 0.98 \\times \\text{HitTime} + 0.02 \\times \\text{MissTime}$."
+        explanation: |
+          * **TLB Hit (98%):** `5 ns (TLB) + 50 ns (Data RAM) = 55 ns`
+          * **TLB Miss (2%, 2-level paging):** `5 ns (TLB) + 50 ns (L1) + 50 ns (L2) + 50 ns (Data) = 155 ns`
+          * **Effective Access Time:**
+            $$\text{EAT} = 0.98 \times 55 + 0.02 \times 155 = 53.9 + 3.1 = \mathbf{57.0\text{ ns}}$$
+            Notice how a 98% TLB hit rate keeps average latency almost identical to raw RAM (`50 ns`), completely hiding the 3× RAM-access penalty of 2-level paging!
+
+          * **Why `56.0 ns` is wrong:** Uses single-level miss time (`5 + 2×50 = 105 ns`), forgetting the second page-table level!
+          * **Why `52.0 ns` is wrong:** Forgets to add the `5 ns` TLB lookup latency to hits (`0.98×50 + 0.02×150`).
+          * **Why `155.0 ns` is wrong:** Assumes a 0% TLB hit rate.
+
+      - id: qz-tlb-flush-bug
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 4
+        related_block_id: th-tlb-mechanics
+        title: "Missing TLB Flush During a Process Context Switch"
+        question: |
+          While implementing a kernel context switch, an engineer correctly updates `CR3` from Process A's page table to Process B's page table, **but forgets to flush the TLB**. Both Process A and Process B have a valid stack variable at virtual address `0xBFFF'F100`.
+
+          What happens when Process B executes a load from `0xBFFF'F100` immediately after the context switch?
+        options:
+          - "The MMU gets a TLB hit on Process A's stale (VPN → PFN) entry and silently reads Process A's physical RAM, violating process isolation without walking Process B's page table."
+          - "The CPU immediately raises a page fault because `CR3` does not match the TLB entries."
+          - "The MMU automatically detects that Process B is running and walks `CR3` first, ignoring the TLB."
+          - "Nothing goes wrong because both processes use the exact same virtual address `0xBFFF'F100`."
+        correct_answer: "The MMU gets a TLB hit on Process A's stale (VPN → PFN) entry and silently reads Process A's physical RAM, violating process isolation without walking Process B's page table."
+        hints:
+          - "Remember the lookup order: does the MMU consult the TLB *before* or *after* walking the page table in RAM?"
+          - "In a basic TLB (without ASID/PCID tags), what key is matched during the associative lookup?"
+        explanation: |
+          On every memory reference, the MMU searches the TLB **first** by Virtual Page Number (VPN) to avoid walking RAM. If the TLB is not flushed on a context switch (Slide 8), Process A's cached `(0xBFFFF → PFN_A)` entry is still live. When Process B accesses `0xBFFF'F100`, the TLB reports a **hit** and hands back `PFN_A` — silently leaking Process A's private physical memory to Process B!
+
+          * **Why the page-fault / auto-walk options are wrong:** Standard TLB lookup happens *instead* of consulting `CR3`; hardware relies on the OS (or `CR3` reload) to invalidate stale entries.
+          * **Why "same virtual address = fine" is wrong:** Having the same virtual address is *precisely* what causes the collision — they must map to *different* physical frames!
+
+      - id: qz-shared-pages-multiselect
+        block_type: quiz_question
+        question_type: multi_select
+        difficulty: 4
+        related_block_id: th-shared-pages-reentrant
+        title: "Shared Physical Pages, ELF Loader & Reentrancy"
+        question: |
+          Process A and Process B both execute code from the shared `libc` library and both run on the same OS kernel. Which of the following statements are **TRUE**? (Select all that apply.)
+        options:
+          - "Process A's page table and Process B's page table can map their respective `libc` virtual pages to the exact same physical RAM frames, avoiding duplicate copies."
+          - "Shared library functions executed concurrently by multiple processes must be written as reentrant code."
+          - "At process startup, the OS loader inspects the ELF binary to determine which existing shared physical pages to map into the process's page table."
+          - "Because `libc` code is shared, Process A and Process B must also share the same physical frames for their Stack and Heap."
+          - "The OS kernel's code and data are mapped into every process's kernel virtual space pointing to the same physical kernel frames."
+        correct_answer:
+          - "Process A's page table and Process B's page table can map their respective `libc` virtual pages to the exact same physical RAM frames, avoiding duplicate copies."
+          - "Shared library functions executed concurrently by multiple processes must be written as reentrant code."
+          - "At process startup, the OS loader inspects the ELF binary to determine which existing shared physical pages to map into the process's page table."
+          - "The OS kernel's code and data are mapped into every process's kernel virtual space pointing to the same physical kernel frames."
+        hints:
+          - "Check Slide 9: which process sections are shared in physical RAM, and which must stay strictly private per process?"
+          - "Think about what happens if two processes run the same `libc` function at the same time — why does Slide 9 warn about concurrency and reentrancy?"
+        explanation: |
+          * **Shared `libc` frames & shared Kernel frames (TRUE):** Paging lets multiple processes map virtual pages to the exact same physical frames without duplicating RAM (Slide 9).
+          * **Reentrant code (TRUE):** Concurrent execution of shared code by independent processes requires reentrant design to safely handle globals and shared resources.
+          * **ELF loader (TRUE):** The OS loader analyzes the ELF binary at startup to map shared physical pages into the process's page table.
+          * **Shared Stack and Heap (FALSE):** Each process's Stack, Heap, BSS, and writable Data **must** map to **private** physical frames; sharing them would destroy isolation and crash both processes!
+
+      - id: qz-2level-l2-pte-addr
+        block_type: quiz_question
+        question_type: fill_in_the_blank
+        difficulty: 5
+        related_block_id: deriv-slide14-2level
+        title: "2-Level (10 | 10 | 12) Level-2 PTE Physical Address Calculation"
+        question: |
+          A 2-level paging system uses **`(10 | 10 | 12)`** virtual addressing with **4-byte PTEs**. A process accesses virtual address **`0x0160'5078`**.
+          Given:
+          * L1 table base = `0x0000'8000`
+          * Required L2 table base = **`0x0020'0000`**
+          * Target physical data page = `0x0500'0000`
+
+          What is the exact hexadecimal **physical address of the Level-2 PTE**? (Format: `0x......`, e.g., `0x200400`.)
+        correct_answer: "0x200814"
+        hints:
+          - "Write `0x0160'5078` in 32-bit binary and slice `(10 | 10 | 12)` — watch how the hex digit `6` (`0110₂`) splits across `i1` and `i2`!"
+          - "You should find `i1 = 5` (`0x0140'0000`) and `i2 = 0x205` (`517` decimal, since `0x0160'5000 - 0x0140'0000 = 0x0020'5000`)."
+          - "Multiply `i2` by **4 bytes per PTE** (`0x205 × 4 = 0x814`) and add to `L2_base = 0x200000`!"
+        explanation: |
+          1. Convert `0x0160'5078` to 32-bit binary:
+             `0000 0001 0110 0000 0101 0000 0111 1000`
+          2. Slice **`(10 | 10 | 12)`**:
+             * `i1` (`bits[31:22]`): `0000000101`₂ = **`5`** (`5 << 22 = 0x0140'0000`)
+             * `i2` (`bits[21:12]`): `1000000101`₂ = **`0x205`** (`517` decimal; `0x205 << 12 = 0x0020'5000`)
+             * `d` (`bits[11:0]`): **`0x078`**
+          3. Compute Level-2 PTE physical address (`4` bytes per PTE):
+             $$\text{L2\_PTE\_Addr} = \texttt{0x200000} + (\texttt{0x205} \times 4) = \texttt{0x200000} + \texttt{0x814} = \mathbf{\texttt{0x200814}}$$
+             *(Common trap: forgetting to multiply `i2` by 4 gives `0x200205`; mis-slicing the `6` nibble gives `i2 = 0x005` $\rightarrow$ `0x200014`!)*
+
+      - id: qz-2level-ram-savings-trap
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 4
+        related_block_id: th-multilevel-motivation
+        title: "Exact Page-Table RAM Footprint: 1-Level vs. 2-Level (Shared L1 Entry Trap!)"
+        question: |
+          On a 32-bit **`(10 | 10 | 12)`** system (4 KB pages, 4-byte PTEs), a small process uses **only**:
+          * `Code`: 12 KB starting at virtual `0x0000'0000`
+          * `Heap`: 8 KB starting at virtual `0x0010'0000` (1 MB)
+          * `Stack`: 16 KB ending at virtual `0xC000'0000` (occupying `0xBFFF'C000`–`0xBFFF'FFFF`)
+
+          How much physical RAM is needed for this process's **page tables alone** under **1-level** vs. **2-level** paging?
+        options:
+          - "1-level: 4096 KB (4 MB) | 2-level: 12 KB (1 L1 table + 2 L2 tables)"
+          - "1-level: 4096 KB (4 MB) | 2-level: 16 KB (1 L1 table + 3 L2 tables)"
+          - "1-level: 36 KB | 2-level: 12 KB"
+          - "1-level: 4096 KB (4 MB) | 2-level: 4100 KB (1 L1 table + 1024 L2 tables)"
+        correct_answer: "1-level: 4096 KB (4 MB) | 2-level: 12 KB (1 L1 table + 2 L2 tables)"
+        hints:
+          - "First calculate how much virtual address space **one single L2 table** covers: $1024\\text{ entries} \\times 4\\text{ KB/page} = 4\\text{ MB}$ (`0x0040'0000`)."
+          - "Check the L1 index (`i1 = VA >> 22`) for `Code` (`0x0000'0000`), `Heap` (`0x0010'0000`), and `Stack` (`0xBFFF'C000`)!"
+          - "Do `Code` and `Heap` need separate L2 tables, or do they fall inside the **same** 4 MB L1 region (`i1 = 0`)?"
+        explanation: |
+          * **1-level paging:** Must allocate all $2^{20}$ PTEs contiguously: $2^{20} \times 4\text{ B} = \mathbf{4096\text{ KB}\text{ (4 MB)}}$.
+          * **2-level paging:** Each L2 table covers $1024 \times 4\text{ KB} = \mathbf{4\text{ MB}}$ (`0x0040'0000`) of virtual space:
+            * `Code` (`0x0000'0000`) $\rightarrow$ `i1 = 0` (`[0x0000'0000, 0x003F'FFFF]`)
+            * `Heap` (`0x0010'0000`) $\rightarrow$ **ALSO `i1 = 0`!** Shares the exact same L2 table as `Code`!
+            * `Stack` (`0xBFFF'C000`) $\rightarrow$ `i1 = 767` (`0x2FF`) $\rightarrow$ needs a 2nd L2 table.
+            * Total tables: **1 L1 Page Directory (4 KB) + 2 L2 Page Tables (8 KB) = 12 KB**!
+
+          * **Why `16 KB` is the classic trap:** It assumes every segment needs its own L2 table without checking that `0x0000'0000` and `0x0010'0000` (only 1 MB apart) both sit inside `i1 = 0`!
+          * **Why `36 KB` is wrong:** `12 + 8 + 16 = 36 KB` is the *data* size, not the 1-level page table size.
+          * **Why `4100 KB` is wrong:** You only allocate L2 tables for *used* L1 entries, never all 1024!
+
+      - id: qz-custom-multilevel-size
+        block_type: quiz_question
+        question_type: fill_in_the_blank
+        difficulty: 5
+        related_block_id: deriv-slide15-custom-2level
+        title: "Custom 2-Level Page-Table Sizing (24-bit Architecture)"
+        question: |
+          A 24-bit embedded processor uses 2-level paging with virtual address format **`(7 | 7 | 10)`** and **16-bit (2-byte) PTEs**.
+
+          What is the exact size of the **Level-1 page table** in **bytes**? (Enter an integer only, e.g., `512`.)
+        correct_answer: "256"
+        hints:
+          - "How many entries does a table indexed by **7 bits** contain?"
+          - "Multiply $2^7$ entries by the PTE size (**2 bytes**, since 16 bits = 2 bytes)."
+        explanation: |
+          * Level-1 index has **7 bits** $\implies 2^7 = \mathbf{128\text{ entries}}$.
+          * Each PTE occupies **16 bits = 2 bytes**.
+          * **Level-1 table size:** $128 \times 2 = \mathbf{256\text{ bytes}}$.
+          *(Bonus check: page size is $2^{10} = 1024\text{ bytes}$, and each L2 table is also $2^7 \times 2 = 256\text{ bytes}$.)*
+
+      - id: qz-64bit-4level-paging
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 5
+        related_block_id: th-multilevel-motivation
+        title: "Generalizing to 64-bit x86-64: Why 4 Page-Table Levels?"
+        question: |
+          On **x86-64** with **48-bit** canonical virtual addresses (from Chapter 9), **4 KB** pages (`12`-bit offset), and **8-byte (64-bit) PTEs**, we want every single page table at every level to fit inside **one exact 4 KB page frame** (just like `(10 | 10 | 12)` on 32-bit).
+
+          How many entries fit in one 4 KB page table, how many index bits does each level use, and how many **levels** are needed to cover all 36 VPN bits (`48 - 12 = 36`)?
+        options:
+          - "512 entries per table, 9 index bits per level, 4 levels (9 | 9 | 9 | 9 | 12)"
+          - "1024 entries per table, 10 index bits per level, 4 levels (10 | 10 | 10 | 6 | 12)"
+          - "512 entries per table, 9 index bits per level, 5 levels (9 | 9 | 9 | 9 | 9 | 12)"
+          - "256 entries per table, 8 index bits per level, 4 levels (8 | 8 | 8 | 8 | 12)"
+        correct_answer: "512 entries per table, 9 index bits per level, 4 levels (9 | 9 | 9 | 9 | 12)"
+        hints:
+          - "Divide page size (`4096 bytes`) by the 64-bit PTE size (`8 bytes`) to get entries per table."
+          - "Take $\\log_2(\\text{entries per table})$ to find the index bits per level, then divide `36 VPN bits` by that number."
+        explanation: |
+          1. **Entries per 4 KB table:** $\frac{4096\text{ bytes}}{8\text{ bytes/PTE}} = \mathbf{512} = 2^{\mathbf{9}} \implies \mathbf{9\text{ bits per level}}$.
+          2. **Remaining VPN bits:** $48 - 12 = 36\text{ bits}$.
+          3. **Number of levels:** $36 / 9 = \mathbf{4\text{ levels}}$ $\rightarrow$ **`(9 | 9 | 9 | 9 | 12)`**!
+
+          * **Why `1024 entries / 10 bits` is wrong:** That uses 32-bit's *4-byte* PTEs instead of 64-bit's *8-byte* PTEs!
+          * **Why `5 levels` is wrong:** `5 × 9 + 12 = 57` bits — that's 5-level paging for **57-bit** virtual addressing (64 PB), not 48-bit!
+          * **Why `8 bits / 4 levels` is wrong:** `4 × 8 + 12 = 44` bits, falling short of 48 bits, and wastes half of each 4 KB page.
+
+      - id: qz-cr3-physical-vs-virtual
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 4
+        related_block_id: th-single-level-pt
+        title: "Why Must CR3 / CP15:c1 Store a Physical Address?"
+        question: |
+          Slide 10 emphasizes that the Page Table Base Register (`CR3` on x86, `CP15:c1` on ARM) holds the **physical address** of the current process's page table. What would go wrong if `CR3` stored a **virtual address** instead?
+        options:
+          - "An infinite circular dependency: the MMU needs CR3 to start translating a virtual address, so if CR3 itself were virtual, translating CR3 would require already knowing where the page table is."
+          - "It would work fine on 32-bit systems, but fail on 64-bit systems because of non-canonical holes."
+          - "The TLB would overflow twice as fast because every access would cache CR3 twice."
+          - "Shared pages like `libc` could no longer be mapped across multiple processes."
+        correct_answer: "An infinite circular dependency: the MMU needs CR3 to start translating a virtual address, so if CR3 itself were virtual, translating CR3 would require already knowing where the page table is."
+        hints:
+          - "Trace step 1 of a TLB miss: the MMU receives a virtual address and has to read the page table in RAM."
+          - "To read from RAM at an address stored in `CR3`, what would the MMU have to do first if that address were *virtual*?"
+        explanation: |
+          The MMU uses the Page Table Base Register (`CR3` / `CP15:c1`) as the **root anchor** of every page-table walk. To read `L1[i1]`, the MMU sends `CR3 + i1 × 4` directly onto the physical memory bus. If `CR3` held a *virtual* address, the MMU would have to translate `CR3` first — which requires reading the page table pointed to by `CR3` — creating an impossible **infinite recursion (bootstrap deadlock)**!
+
+      - id: ref-paging-end-to-end
+        block_type: reflection_rubric
+        title: "Synthesis Challenge: Explaining the Full Paging + TLB + 2-Level Trade-Off Chain"
+        answer_mode: text
+        prompt: |
+          Walk through the complete **problem $\rightarrow$ solution $\rightarrow$ new problem $\rightarrow$ next solution** chain of SYE Chapter 10 in your own words:
+          1. What problem from Ch. 9 does **single-level paging** solve, and what small residual waste remains?
+          2. What **two** major problems does single-level paging immediately introduce (one performance, one memory)?
+          3. How do the **TLB** and **2-level `(10 | 10 | 12)` page tables** solve those two problems respectively, and what happens to both during a **process context switch**?
+        self_check_criteria:
+          - "Explained that paging eliminates external fragmentation (any free 4 KB frame works), leaving only bounded internal fragmentation inside the last page."
+          - "Identified the two single-level paging problems: (1) 2× RAM access penalty per load/store, and (2) 4 MB contiguous page table per 32-bit process."
+          - "Explained that the TLB exploits locality of reference (>98% hit rate) to eliminate the extra RAM walk on hits, while 2-level `(10|10|12)` paginates the page table into 4 KB tables allocated only for used virtual regions."
+          - "Stated clearly that on a process context switch, the OS reloads the physical base register (CR3 / CP15:c1) AND flushes the TLB so the incoming process never hits stale translations."
+        model_answer: |
+          1. **Paging solves external fragmentation:** By slicing virtual and physical memory into fixed 4 KB pages/frames, any free physical frame satisfies any allocation. Only small **internal fragmentation** (unused bytes in a region's final page) remains.
+          2. **Two problems of single-level paging:**
+             * *Performance:* Every memory access requires **2 RAM accesses** (1 for the PTE, 1 for the data) $\rightarrow$ ~2× slowdown.
+             * *Memory:* A 32-bit single-level table needs $2^{20} \times 4\text{ B} = \mathbf{4\text{ MB}}$ of **contiguous** physical RAM *per process* — re-introducing contiguous allocation headaches!
+          3. **Solutions & Context-Switch Behavior:**
+             * **TLB:** An associative cache of `(VPN → PFN)` entries exploiting **locality of reference** (>98% hit rate) so most accesses take only 1 RAM trip.
+             * **2-Level `(10 | 10 | 12)`:** Splits the 20-bit VPN into two 10-bit indices so each L1/L2 table is $1024 \times 4\text{ B} = \mathbf{4\text{ KB}}$ (1 exact page!), and L2 tables are only allocated for *actually used* virtual regions.
+             * **On process context switch:** The OS updates the Page Table Base Register (**`CR3`** / **`CP15:c1`**) with the new process's **physical** L1 table address **and flushes the TLB** to prevent stale cross-process hits.
+
+      - id: fc-paging-formulas
+        block_type: flashcard
+        title: "Essential Paging Bit & Size Formulas"
+        front: "Given $W$-bit virtual addresses, page size $2^k$, and PTE size $S_{\text{PTE}}$ bytes: what are the **offset bits**, **VPN bits**, **total virtual pages**, and **single-level page table size**?"
+        back: |
+          * **Offset bits:** $k = \log_2(\text{Page Size})$ (low-order bits, **unchanged** by translation!)
+          * **VPN bits:** $W - k$ (high-order bits)
+          * **Total virtual pages:** $2^{W - k}$
+          * **Single-level table size:** $2^{W - k} \times S_{\text{PTE}}$ bytes
+          * **32-bit standard (`4 KB` pages, `4 B` PTE):** $k = 12$, VPN $= 20$, $2^{20} = 1{,}048{,}576$ pages, table $= \mathbf{4\text{ MB}}$.
+        hint: "Page size determines `k`; whatever bits remain out of `W` index the page table."
+        tags:
+          - paging
+          - formulas
+
+      - id: fc-2level-10-10-12
+        block_type: flashcard
+        title: "32-bit 2-Level (10 | 10 | 12) Anatomy & Registers"
+        front: "In 32-bit `(10 | 10 | 12)` 2-level paging (4-byte PTEs), what are the **names**, **entry counts**, **sizes in KB**, **virtual coverage per L2 table**, and **CPU base registers**?"
+        back: |
+          * **L1 (Page Directory / TP1):** 10-bit `i1` $\rightarrow 1024$ PDEs $\times 4\text{ B} = \mathbf{4\text{ KB}}$ (1 page).
+          * **L2 (Page Table / TP2):** 10-bit `i2` $\rightarrow 1024$ PTEs $\times 4\text{ B} = \mathbf{4\text{ KB}}$ (1 page).
+          * **Virtual coverage of ONE L2 table:** $1024 \times 4\text{ KB} = \mathbf{4\text{ MB}}$ (`0x0040'0000`).
+          * **Page Table Base Register (stores physical L1 address):** **`CR3`** (x86/Pentium), **`CP15:c1`** (ARM).
+        hint: "1024 × 4 B = 4 KB; 1024 × 4 KB = 4 MB."
+        tags:
+          - multi-level-paging
+          - registers
+
+      - id: fc-tlb-key-facts
+        block_type: flashcard
+        title: "TLB Core Mechanics & Context-Switch Rule"
+        front: "What is the **TLB**, why does it achieve **>98% hit rate**, and what must happen to it on a **process context switch**?"
+        back: |
+          * **TLB (Translation Look-aside Buffer):** Associative hardware cache storing `(VPN → PFN)` mappings (in L2/L3 cache hierarchy) so the MMU avoids walking page tables in RAM.
+          * **Why >98% hits:** **Locality of reference** — programs execute loops and access local variables repeatedly inside the same page(s).
+          * **Context switch:** Must be **flushed** when switching processes (reloading `CR3`/`CP15:c1`), otherwise the incoming process would hit stale translations belonging to the previous process!
+        hint: "Think associative cache + locality + stale cross-process entries."
+        tags:
+          - tlb
+          - context-switch
