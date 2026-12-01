@@ -1,0 +1,820 @@
+id: pco-labs-04-05-06
+title: "PCO Labs 04, 05 & 06: Complete Test Preparation Guide"
+description: "Everything you need to master and pass the lab quizzes for Labo 04 (QTrainSim semaphores, barriers & priority), Labo 05 (ThreadSanitizer vs. Helgrind dynamic analysis), and Labo 06 (Skiers & Cable Car MESA monitor) — built from scratch with full context, exact code walkthroughs, failure traces, and diagnostic quizzes."
+estimated_minutes: 75
+category: Concurrent Programming
+track: PCO - Programmation Concurrente (TE2)
+track_order: 2
+difficulty_level: intermediate
+tags:
+  - pco
+  - te2
+  - lab04
+  - lab05
+  - lab06
+  - semaphores
+  - barrier
+  - tsan
+  - helgrind
+  - mesa-monitor
+  - condition-variable
+prerequisites:
+  - pco-ch5-locks-and-semaphores
+  - pco-ch6-producer-consumer
+  - pco-ch7-monitors
+layout_mode: single-page
+sources:
+  - title: "Labo 04: Gestion de ressources partagées (QTrainSim)"
+    url_or_path: "https://cyberlearn.hes-so.ch/"
+    notes: "pco26_lab04/labo4.pdf — Train, SharedStation, SharedSection using PcoSemaphore."
+  - title: "Labo 05: Analyse de programmes concurrents (TSan & Helgrind)"
+    url_or_path: "https://cyberlearn.hes-so.ch/"
+    notes: "pco26_lab05/labo5.pdf — 8 C++ concurrency analysis cases under ThreadSanitizer and Valgrind Helgrind."
+  - title: "Labo 06: Synchronisation de threads avec des moniteurs MESA"
+    url_or_path: "https://cyberlearn.hes-so.ch/"
+    notes: "pco26_lab06/labo6.pdf — Skiers and Cable Car synchronization using PcoMutex and PcoConditionVariable."
+
+sections:
+  - id: sec-overview
+    title: "1. Big Picture: How Labs 04, 05 & 06 Connect"
+    blocks:
+      - id: th-overview-map
+        block_type: markdown
+        title: "What You Will Be Tested On"
+        content: |
+          These three labs cover the three pillars of practical concurrent programming in PCO: **semaphore-based coordination** (Lab 04), **dynamic concurrency bug detection** (Lab 05), and **MESA monitor design** (Lab 06).
+
+          | Lab | Domain & Simulator | Synchronization / Tool | Core Patterns Tested | Classic Exam / Quiz Trap |
+          | :--- | :--- | :--- | :--- | :--- |
+          | **Labo 04** | QTrainSim (2 locomotives + 9 passengers) | `PcoSemaphore` (strong FIFO) | Non-blocking boarding, reusable barrier, priority shared section, baton passing | Calling `loco.stop()` when section is free; resetting `arrivedCount` too late; leaking `stopSem` tokens across trips |
+          | **Labo 05** | 8 tiny C++ test programs | **ThreadSanitizer (TSan)** vs. **Valgrind Helgrind** | Data races, lock-order graphs, deadlocks, atomic spinlocks, thread leaks, bad unlocks | Confusing Helgrind's **false positive** on `std::atomic_flag` (`ex05`) with a real bug; expecting `ex04` to print a deadlock report instead of hanging |
+          | **Labo 06** | Skiers & Cable Car (`N` skiers, capacity `M`) | **MESA Monitor** (`PcoMutex` + `PcoConditionVariable`) | `while` guards, generation/trip gating, boarding/unloading handshakes, graceful `endService()` | Letting late-arriving skiers board the current trip; deadlocking `loadSkiers()` when `endService()` fires mid-loading |
+
+      - id: diag-three-labs
+        block_type: kroki
+        diagram_type: graphviz
+        title: "PCO Labs 04–06 Concept Map"
+        caption: "Each lab builds directly on the synchronization primitives and debugging mindset of the previous one."
+        source: |
+          digraph ThreeLabs {
+            rankdir=LR;
+            node [fontname="Helvetica", shape=box, style="rounded,filled", fontsize=10];
+            edge [fontname="Helvetica", fontsize=9, color="#475569"];
+
+            L4 [label="Labo 04: QTrainSim\nPcoSemaphore\n• Train (non-blocking + handshake)\n• SharedStation (reusable barrier)\n• SharedSection (priority + baton)", fillcolor="#dbeafe", color="#2563eb"];
+            L5 [label="Labo 05: Dynamic Analysis\nTSan vs. Helgrind\n• Data races & lock-order cycles\n• False positives (atomic spinlock)\n• False negatives (thread leaks)", fillcolor="#fef3c7", color="#d97706"];
+            L6 [label="Labo 06: Cable Car\nMESA Monitor\n• PcoMutex + 4 ConditionVariables\n• Trip gating (no late-comers)\n• Clean endService() shutdown", fillcolor="#d1fae5", color="#059669"];
+
+            L4 -> L5 [label="How to verify\nno races / deadlocks"];
+            L5 -> L6 [label="Move from semaphores\nto high-level monitors"];
+          }
+
+  - id: sec-lab04
+    title: "2. Labo 04 — QTrainSim: Semaphores, Barriers & Priority"
+    blocks:
+      - id: th-lab04-context
+        block_type: markdown
+        title: "Full Context: How the QTrainSim System Works"
+        content: |
+          In Labo 04, you work inside **QTrainSim**, a railway simulator with two circular tracks that share **one single-track shared section** (*tronçon partagé*) and **one shared station** (*gare*).
+
+          ### The Actors (Already Wired in `cppmain.cpp`)
+          * **Locomotive A (#1)**: priority `10`, reverses direction every **1 loop**, stops at the station every **3 loops**.
+          * **Locomotive B (#2)**: priority `15`, reverses direction every **2 loops**, stops at the station every **3 loops**.
+          * **Two Trains (`trainA`, `trainB`)**: each has capacity $K = 3$ seats.
+          * **9 Passenger Threads (`Passenger::run()`)**: each loops forever at the station, picks a random train, and tries `if (t->getDoorsOpen() && t->tryToBoard())`. If doors are closed or the train is full, the passenger sleeps `100 ms` and retries. Once aboard, it calls `waitForStop()` and then `disembark()`.
+
+          ### Exact Protocol Executed by Each Locomotive (`LocomotiveBehavior::run()`)
+          1. **At the station** (on first arrival and every 3 loops): stops the locomotive, calls `station->arrivedAtStation()`, then `station->leaveStation()`.
+          2. **Request contact** (before shared section): calls `sharedSection->request(loco, priority)`.
+          3. **Entry contact** (start of shared section): calls `sharedSection->access(loco, priority)`, then switches the railway tracks.
+          4. **Exit contact** (end of shared section): calls `sharedSection->leave(loco)`.
+
+          You only complete **three classes** using **`PcoSemaphore`** (a strong FIFO semaphore with `acquire()` and `release()`): `Train`, `SharedStation`, and `SharedSection`.
+
+      - id: diag-lab04-flow
+        block_type: kroki
+        diagram_type: mermaid
+        title: "Labo 04: Station Barrier & Shared Section Protocol"
+        caption: "The last locomotive to arrive at the station runs the 4-step common phase once, including toggling the shared section's priority mode."
+        source: |
+          flowchart LR
+            subgraph Station["SharedStation (Reusable Barrier)"]
+              Arr["arrivedAtStation()"] --> Check{"Last loco?\narrivedCount == trainCount"}
+              Check -->|No| LeaveWait["leaveStation()\nleaveSem.acquire()"]
+              Check -->|Yes| Common["1. signalStop() each train\n2. openDoors() (3000ms)\n3. togglePriorityMode()\n4. leaveSem.release() x N"]
+              Common --> LeaveWait
+            end
+
+            subgraph Section["SharedSection (Priority Mutual Exclusion)"]
+              Req["Contact 1:\nrequest(loco, prio)"] --> Acc["Contact 2:\naccess(loco, prio)"]
+              Acc -->|canAccess true| Enter["Enter WITHOUT stopping!"]
+              Acc -->|canAccess false| StopWait["loco.stop()\nwaitingSem.acquire()\nloco.start()"]
+              StopWait --> Enter
+              Enter --> LeaveSec["Contact 3:\nleave(loco)"]
+            end
+
+            LeaveWait --> Req
+            LeaveSec --> Arr
+
+      - id: code-lab04-train
+        block_type: code
+        language: cpp
+        filename: "pco26_lab04/code/src/train.cpp"
+        title: "Part 1: Train — Non-Blocking Boarding & Disembark Handshake"
+        code: |
+          Train::Train(int K)
+              : freeSeats(K), onBoardCount(0), locoNumber_(0), doorsOpen(false), doorsLock(1),
+                mutex(1), stopSem(0), disembarkedSem(0) {}
+
+          bool Train::tryToBoard() {
+              mutex.acquire();
+              bool boarded = false;
+              if (freeSeats > 0) {
+                  freeSeats--;
+                  onBoardCount++;
+                  boarded = true;
+              }
+              mutex.release();
+              return boarded;
+          }
+
+          void Train::waitForStop() {
+              stopSem.acquire();
+          }
+
+          void Train::disembark() {
+              mutex.acquire();
+              if (onBoardCount > 0) {
+                  onBoardCount--;
+                  freeSeats++;
+              }
+              mutex.release();
+              disembarkedSem.release();
+          }
+
+          void Train::signalStop() {
+              mutex.acquire();
+              int toRelease = onBoardCount;
+              mutex.release();
+
+              for (int i = 0; i < toRelease; ++i) stopSem.release();
+              for (int i = 0; i < toRelease; ++i) disembarkedSem.acquire();
+          }
+        highlight_lines: [5, 18, 28, 36, 37]
+        annotations:
+          - line: 5
+            note: "Must be NON-BLOCKING: if freeSeats == 0, immediately return false so the passenger can try the other train."
+          - line: 18
+            note: "Replaces the broken busy-wait stub: passenger passively sleeps until signalStop() releases stopSem."
+          - line: 28
+            note: "Confirms to signalStop() that this passenger has updated onBoardCount/freeSeats and exited."
+          - line: 36
+            note: "Releases stopSem once per passenger currently on board (0 times on the very first empty stop!)."
+          - line: 37
+            note: "Handshake: waits until all old passengers disembark before openDoors() lets new passengers board — prevents token leakage."
+
+      - id: code-lab04-station
+        block_type: code
+        language: cpp
+        filename: "pco26_lab04/code/src/sharedstation.cpp"
+        title: "Part 2: SharedStation — Reusable Barrier"
+        code: |
+          SharedStation::SharedStation(std::shared_ptr<SharedSectionInterface> sharedSection,
+                                       std::vector<Train*> trains)
+              : sharedSection(sharedSection), trainCount(trains.size()),
+                arrivedCount(0), trains(trains), mutex(1), leaveSem(0) {}
+
+          void SharedStation::arrivedAtStation() {
+              mutex.acquire();
+              arrivedCount++;
+              bool isLast = (arrivedCount == trainCount);
+              if (isLast) {
+                  arrivedCount = 0;
+              }
+              mutex.release();
+
+              if (isLast) {
+                  for (Train* t : trains) {
+                      t->signalStop();
+                  }
+                  openDoors();
+                  sharedSection->togglePriorityMode();
+                  for (int i = 0; i < trainCount; ++i) {
+                      leaveSem.release();
+                  }
+              }
+          }
+
+          void SharedStation::leaveStation() {
+              leaveSem.acquire();
+          }
+        highlight_lines: [11, 13, 17, 19, 20, 22]
+        annotations:
+          - line: 11
+            note: "Reset arrivedCount BEFORE releasing leaveSem so the barrier is immediately clean for the next phase."
+          - line: 13
+            note: "Release mutex before the 3-second openDoors() sleep (all other locos are already blocked in leaveStation)."
+          - line: 17
+            note: "Step 1: Unload passengers from the previous trip before opening doors for new passengers."
+          - line: 19
+            note: "Step 2: Provided method — sleeps 2200ms, opens doors for 800ms, closes doors."
+          - line: 20
+            note: "Step 3: Flips HIGH_PRIORITY <-> LOW_PRIORITY while both locos are safely stopped at the station."
+          - line: 22
+            note: "Step 4: Releases leaveSem trainCount times (including 1 for the last loco itself, which calls leaveStation next)."
+
+      - id: code-lab04-section
+        block_type: code
+        language: cpp
+        filename: "pco26_lab04/code/src/sharedsection.cpp"
+        title: "Part 3: SharedSection — Priority Resolution & Baton Passing"
+        code: |
+          void SharedSection::request(Locomotive& loco, int priority) {
+              mutex.acquire();
+              requested++;
+              priorities.insert(priority);
+              mutex.release();
+          }
+
+          void SharedSection::access(Locomotive& loco, int priority) {
+              mutex.acquire();
+              if (canAccess(priority)) {
+                  occupied = true;
+                  requested--;
+                  priorities.erase(priority);
+                  mutex.release();
+              } else {
+                  loco.stop();
+                  waitingCount++;
+                  mutex.release();
+                  waitingSem.acquire();
+                  mutex.acquire();
+                  occupied = true;
+                  requested--;
+                  priorities.erase(priority);
+                  mutex.release();
+                  loco.start();
+              }
+          }
+
+          void SharedSection::leave(Locomotive& loco) {
+              mutex.acquire();
+              if (waitingCount > 0) {
+                  waitingCount--;
+                  waitingSem.release();
+              } else {
+                  occupied = false;
+              }
+              mutex.release();
+          }
+
+          bool SharedSection::canAccess(int priority) const {
+              if (occupied) return false;
+              if (priorities.empty()) return true;
+              if (priorityMode == PriorityMode::HIGH_PRIORITY) {
+                  return priority >= *priorities.rbegin();
+              }
+              return priority <= *priorities.begin();
+          }
+        highlight_lines: [10, 16, 31, 35, 44, 46]
+        annotations:
+          - line: 10
+            note: "Zero-stop requirement: if free and winning priority, enters immediately without calling loco.stop()."
+          - line: 16
+            note: "Only stops the locomotive when canAccess() is false (either occupied, or losing a priority conflict)."
+          - line: 31
+            note: "Baton passing: when waitingCount > 0, occupied stays true so no other loco can sneak in before the woken loco enters."
+          - line: 35
+            note: "Only sets occupied = false when nobody is waiting."
+          - line: 44
+            note: "std::set<int> is sorted ascending: *priorities.rbegin() is the highest priority (15 beats 10)."
+          - line: 46
+            note: "*priorities.begin() is the lowest priority (10 beats 15 in LOW_PRIORITY mode)."
+
+      - id: deriv-lab04-conflict
+        block_type: derivation
+        title: "Worked Trace: Priority Conflict at the Shared Section"
+        problem: |
+          Suppose `priorityMode == HIGH_PRIORITY` (Loco B = 15 beats Loco A = 10), and the shared section is currently **free** (`occupied = false`).
+          1. Loco A crosses Contact 1 (`request(A, 10)`).
+          2. Loco B crosses Contact 1 (`request(B, 15)`).
+          3. **Loco A reaches Contact 2 (`access(A, 10)`) FIRST**, before Loco B reaches Contact 2.
+          What happens step by step?
+        steps:
+          - title: "After both request() calls"
+            prompt: "What are the values of `occupied`, `requested`, and `priorities`?"
+            content: |
+              `occupied = false`, `requested = 2`, `priorities = {10, 15}`.
+          - title: "Loco A calls access(A, 10)"
+            prompt: "Even though the track is free, what does `canAccess(10)` return?"
+            content: |
+              `canAccess(10)` checks `10 >= *priorities.rbegin()` $\implies 10 \ge 15$ which is **`false`**!
+              Loco A **stops** (`loco.stop()`), increments `waitingCount = 1`, releases `mutex`, and blocks on `waitingSem.acquire()`.
+              Notice `priorities` still holds `{10, 15}` and `occupied` is still `false`.
+          - title: "Loco B calls access(B, 15)"
+            prompt: "Does Loco B stop?"
+            content: |
+              `canAccess(15)` checks `15 >= 15` $\implies$ **`true`**!
+              Loco B enters **without stopping**, sets `occupied = true`, `requested = 1`, and erases `15` so `priorities = {10}`.
+          - title: "Loco B calls leave(B)"
+            content: |
+              `waitingCount == 1 > 0` $\implies$ `waitingCount` becomes `0`, `waitingSem.release()` wakes Loco A, and `occupied` **remains `true`** (baton passing).
+              Loco A wakes up, erases `10` (`priorities = {}`, `requested = 0`), calls `loco.start()`, crosses the section, and finally sets `occupied = false` in `leave(A)`.
+        conclusion: |
+          After the next station stop, `togglePriorityMode()` switches to `LOW_PRIORITY`: in the exact same scenario, `canAccess(10)` checks `10 <= *priorities.begin()` (`10 <= 10` $\to$ `true`), so Loco A enters without stopping and Loco B waits!
+
+      - id: qz-lab04-trytoboard
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 3
+        related_block_id: code-lab04-train
+        title: "Labo 04: Why Train::tryToBoard() Must Be Non-Blocking"
+        question: "In Labo 04, why must `Train::tryToBoard()` return `false` immediately when `freeSeats == 0` instead of blocking on a counting semaphore `seatsSem(K)`?"
+        options:
+          - "If a passenger blocked on a full train, it could not try boarding the other train during the 800 ms doors-open window, and might stay stuck waiting until that specific train returns 3 loops later."
+          - "Because `PcoSemaphore` does not support initial values greater than 1."
+          - "Because `tryToBoard()` is called by `SharedStation::openDoors()` on the locomotive thread."
+          - "Because `freeSeats + onBoardCount == K` can only be maintained without semaphores."
+        correct_answer: "If a passenger blocked on a full train, it could not try boarding the other train during the 800 ms doors-open window, and might stay stuck waiting until that specific train returns 3 loops later."
+        explanation: |
+          In `Passenger::run()`, a passenger picks a random train and evaluates `if (t->getDoorsOpen() && t->tryToBoard())`. If the train is full, returning `false` lets the passenger sleep 100 ms and try the other train (which may still have free seats).
+          * `PcoSemaphore(K)` easily supports initial values $> 1$, so that option is false.
+          * `tryToBoard()` is called by passenger threads, never by `SharedStation::openDoors()`.
+          * The invariant `freeSeats + onBoardCount == K` is maintained *using* a mutex semaphore (`mutex(1)`).
+        hints:
+          - "Check what `Passenger::run()` does in the `else` branch when `tryToBoard()` returns `false`."
+          - "There are 9 passengers and two trains of 3 seats each. What happens if 5 passengers all pick Train A first?"
+
+      - id: qz-lab04-station-order
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 3
+        related_block_id: code-lab04-station
+        title: "Labo 04: Order of Actions in SharedStation"
+        question: "When the last locomotive arrives in `SharedStation::arrivedAtStation()`, what is the exact required order of the 4 common phase actions?"
+        options:
+          - "1. `signalStop()` on each train, 2. `openDoors()`, 3. `togglePriorityMode()`, 4. wake all locomotives (`leaveSem.release()`)"
+          - "1. `openDoors()`, 2. `signalStop()` on each train, 3. wake all locomotives, 4. `togglePriorityMode()`"
+          - "1. `togglePriorityMode()`, 2. wake all locomotives, 3. `signalStop()` on each train, 4. `openDoors()`"
+          - "1. `signalStop()` on each train, 2. wake all locomotives, 3. `openDoors()`, 4. `togglePriorityMode()`"
+        correct_answer: "1. `signalStop()` on each train, 2. `openDoors()`, 3. `togglePriorityMode()`, 4. wake all locomotives (`leaveSem.release()`)"
+        explanation: |
+          Passengers from the *previous* trip must disembark (`signalStop()`) **before** `openDoors()` opens the boarding window for new passengers. Then `togglePriorityMode()` flips the priority mode while both locomotives are still safely stopped at the station. Only after all three finish are the locomotives given the green light to depart (`leaveSem.release()`).
+          * Calling `openDoors()` before `signalStop()` would prevent new passengers from boarding because old passengers still occupy the seats (and `signalStop()` would immediately kick out newly boarded passengers!).
+          * Waking locomotives before `openDoors()` or `togglePriorityMode()` violates the barrier contract.
+        hints:
+          - "Should passengers from the previous trip get off before or after new passengers try to get on?"
+          - "Should the locomotives depart before or after `openDoors()` closes the doors?"
+
+      - id: qz-lab04-baton
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 4
+        related_block_id: code-lab04-section
+        title: "Labo 04: Why leave() Keeps occupied = true When waitingCount > 0"
+        question: "In `SharedSection::leave()`, when `waitingCount > 0`, we decrement `waitingCount` and call `waitingSem.release()`, while intentionally **NOT** setting `occupied = false`. Why?"
+        options:
+          - "To pass the ownership baton directly to the woken locomotive so no newly arriving locomotive can see `occupied == false` and enter before the woken thread resumes."
+          - "Because setting `occupied = false` would immediately stop the leaving locomotive."
+          - "Because `waitingSem.release()` automatically sets `occupied = false` inside `PcoSemaphore`."
+          - "Because `occupied` is only used by `request()` and never checked in `canAccess()`."
+        correct_answer: "To pass the ownership baton directly to the woken locomotive so no newly arriving locomotive can see `occupied == false` and enter before the woken thread resumes."
+        explanation: |
+          This is the **baton-passing** pattern: if `leave()` set `occupied = false` and unlocked `mutex`, another thread calling `access()` could acquire `mutex` before the woken thread resumes, see `occupied == false`, and enter the shared section concurrently with the woken thread — causing a train collision! Keeping `occupied = true` reserves the section exclusively for the woken thread.
+        hints:
+          - "Think about what happens in the tiny window between `waitingSem.release()` and the woken thread actually running."
+          - "What would `canAccess()` return to a third thread if `occupied` were temporarily `false`?"
+
+  - id: sec-lab05
+    title: "3. Labo 05 — Dynamic Analysis: ThreadSanitizer vs. Helgrind"
+    blocks:
+      - id: th-lab05-tools
+        block_type: markdown
+        title: "Full Context: TSan vs. Helgrind Mechanics"
+        content: |
+          Labo 05 teaches you how to catch concurrency bugs dynamically using **two complementary analyzers** and — critically for the quiz — **where each tool lies or stays blind**.
+
+          ### How to Build & Run (Never Mix Them!)
+          ```bash
+          cmake -S . -B build          -DENABLE_TSAN=ON    # Clang -fsanitize=thread
+          cmake --build build
+          cmake -S . -B build-helgrind -DENABLE_TSAN=OFF   # Clean binary (-g) for Valgrind
+          cmake --build build-helgrind
+
+          ./build/ex01_counter_race                                   # TSan (exits 66 on error)
+          valgrind --tool=helgrind --quiet ./build-helgrind/ex01_counter_race
+          ```
+          * **NEVER run a TSan-instrumented binary under Valgrind/Helgrind** — both tools rewrite memory accesses and conflict.
+          * TSan stops or returns **exit code `66`** when it reports an error (use `TSAN_OPTIONS=halt_on_error=0` to continue past the first warning).
+          * Both tools are **dynamic analyzers**: they only observe the specific thread interleaving of *that* execution. No warning does **not** prove the code is bug-free (e.g., if you reduce `NB_INCREMENTS` in `ex01` to a tiny number, threads may finish sequentially without overlapping).
+
+          ### Complete 8-Exercise Matrix (Empirically Verified)
+
+          | Exercise | Real Bug? | Normal Run | TSan (`-fsanitize=thread`) | Helgrind (Valgrind) | Quiz Takeaway |
+          | :--- | :---: | :--- | :--- | :--- | :--- |
+          | **`ex01_counter_race`** | Yes (data race) | Wrong sum (`154612` / `800000`) | **Caught**: `data race` on `counter` (L23), exit `66` | **Caught**: `Possible data race` on `counter` (L23), `Locks held: none` | Under Helgrind the printed sum can look right (`800000`) due to Valgrind slowdown, yet the race is still caught! |
+          | **`ex03_lock_order`** | Potential deadlock (1 thread: A→B then B→A) | Finishes normally | **Caught**: `lock-order-inversion (potential deadlock)` cycle `M0 => M1 => M0` | **Caught**: `lock order violated` (`mutexA` before `mutexB`) | Both build a **lock-order graph** and detect cycles *even with 1 thread and no actual deadlock*. |
+          | **`ex04_deadlock`** | Yes (guaranteed deadlock) | **Hangs** (`timeout` → `124`) | **Hangs** (`124`), no report before kill | **Hangs** (`124`); on `SIGTERM`, prints `Exiting thread still holds 1 lock` | Paradox: both threads block before acquiring their 2nd lock, so no lock-order edge completes before freezing. |
+          | **`ex05_spinlock`** | **No** (valid C++ `atomic_flag`) | Correct (`200000`) | **Clean** (`exit=0`) — **Accurate** | **FALSE POSITIVE**: `Possible data race` on `lockFlag` & `counter` | TSan understands C++ `acquire`/`release` atomics; Helgrind only intercepts POSIX `pthread_*` calls. |
+          | **`ex06_thread_leak`** | Yes (missing `pthread_join`) | Finishes (`done = 1`) | **Caught**: `thread leak` at `pthread_create` (L27) | **MISSED** (false negative, `exit=0`) | TSan checks for unjoined/undetached threads; Helgrind does not. |
+          | **`ex06_thread_leak_fixed`** | No (`pthread_join` added) | Finishes (`done = 1`) | **Clean** (`exit=0`) | **Clean** (`exit=0`) | `pthread_join` reclaims thread resources and establishes happens-before. |
+          | **`ex07_semaphore_race`** | Yes (reader skips `sem_wait`) | Runs with race | **Caught**: `data race` on `valeur` (read L37 vs write L28) | **Caught**: `Possible data race` on `valeur` (L37 vs L28) | Protecting only the writer does NOT synchronize with an unprotected reader. |
+          | **`ex08_bad_unlock`** | Yes (`unlock()` without `lock()`) | Silently finishes (UB!) | **Caught**: `unlock of an unlocked mutex` (L18) | **Caught**: `unlocked an invalid lock` (L18) | API misuse is UB that often succeeds silently without a sanitizer. |
+
+      - id: code-lab05-spinlock
+        block_type: code
+        language: cpp
+        filename: "pco26_lab05/code/src/ex05_spinlock.cpp"
+        title: "Case 5 Deep Dive: Why Helgrind Produces a False Positive"
+        code: |
+          std::atomic_flag lockFlag = ATOMIC_FLAG_INIT;
+          long counter = 0;
+
+          void spinLock() {
+              while (lockFlag.test_and_set(std::memory_order_acquire)) {
+              }
+          }
+
+          void spinUnlock() {
+              lockFlag.clear(std::memory_order_release);
+          }
+        highlight_lines: [5, 10]
+        annotations:
+          - line: 5
+            note: "memory_order_acquire pairs with release in spinUnlock(), creating a strict C++ happens-before edge. TSan recognizes this -> 0 warnings."
+          - line: 10
+            note: "Helgrind only hooks pthread_mutex/sem/cond calls, so it is blind to atomic_flag -> falsely flags races on BOTH lockFlag and counter!"
+
+      - id: fc-lab05-false-pos-neg
+        block_type: flashcard
+        title: "TSan vs. Helgrind: The Two Classic Disagreements"
+        front: "Which two Labo 05 exercises produce **opposite** verdicts between **TSan** and **Helgrind**, and which tool is right in each case?"
+        back: |
+          1. **`ex05_spinlock` (C++ `std::atomic_flag` acquire/release)**:
+             * **TSan**: Clean (correct — valid C++ memory model synchronization).
+             * **Helgrind**: **False Positive** (does not understand custom C++ atomic spinlocks, only POSIX `pthread` primitives).
+          2. **`ex06_thread_leak` (`pthread_create` without `pthread_join`/`pthread_detach`)**:
+             * **TSan**: Reports `thread leak` (correct).
+             * **Helgrind**: **False Negative** (silent — does not check for unjoined thread leaks).
+        hint: "One involves custom C++ atomics; the other involves forgetting `pthread_join`."
+        tags: ["lab05", "tsan", "helgrind", "false-positive"]
+
+      - id: qz-lab05-spinlock
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 3
+        related_block_id: code-lab05-spinlock
+        title: "Labo 05: Diagnosing the ex05_spinlock Discrepancy"
+        question: "In `ex05_spinlock`, two threads increment `counter` protected by a custom `std::atomic_flag` spinlock (`acquire`/`release`). TSan reports 0 warnings, while Helgrind reports `Possible data race` on both `lockFlag` and `counter`. What is the correct diagnosis?"
+        options:
+          - "Helgrind is producing a false positive because it only tracks POSIX `pthread` synchronization primitives and does not recognize custom C++ atomic acquire/release spinlocks."
+          - "TSan has a false negative because TSan cannot detect data races on global `long` variables."
+          - "Both tools are wrong because `std::atomic_flag` is not thread-safe without a `std::mutex`."
+          - "The bug only occurs under Valgrind because Valgrind reorders `memory_order_acquire` instructions."
+        correct_answer: "Helgrind is producing a false positive because it only tracks POSIX `pthread` synchronization primitives and does not recognize custom C++ atomic acquire/release spinlocks."
+        explanation: |
+          According to the C++11/20 memory model, `clear(memory_order_release)` synchronizes-with the subsequent `test_and_set(memory_order_acquire)` that observes `false`, establishing a strict happens-before relation that protects `counter`.
+          * **TSan** instruments C++ atomic operations and correctly sees the happens-before edge.
+          * **Helgrind** intercepts `pthread` library calls, so it sees `Locks held: none` and falsely flags both `lockFlag` and `counter`.
+        hints:
+          - "Does the C++ memory model guarantee mutual exclusion for `test_and_set(acquire)` + `clear(release)`?"
+          - "Which synchronization APIs does Helgrind monitor by default?"
+
+      - id: qz-lab05-lockorder-vs-deadlock
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 4
+        related_block_id: th-lab05-tools
+        title: "Labo 05: Why ex03 Is Reported While ex04 Hangs"
+        question: "Why do TSan and Helgrind immediately report a lock-order inversion in single-threaded `ex03_lock_order`, yet simply hang (until `timeout`) without printing a lock-order cycle in multi-threaded `ex04_deadlock`?"
+        options:
+          - "In `ex03`, the thread completes both acquisitions (`A->B` then `B->A`), creating a cycle in the lock-order graph; in `ex04`, both threads block simultaneously before completing their 2nd acquisition, so neither edge is added before the freeze."
+          - "Because TSan disables deadlock detection whenever more than one thread is created."
+          - "Because `ex04_deadlock` uses `std::atomic<int>` spin barriers, which hide `std::mutex` calls from both tools."
+          - "Because `ex03_lock_order` actually deadlocks under TSan."
+        correct_answer: "In `ex03`, the thread completes both acquisitions (`A->B` then `B->A`), creating a cycle in the lock-order graph; in `ex04`, both threads block simultaneously before completing their 2nd acquisition, so neither edge is added before the freeze."
+        explanation: |
+          Lock-order detectors record an edge $M_1 \to M_2$ when a thread acquires $M_2$ while holding $M_1$, and report a cycle when the reverse edge $M_2 \to M_1$ is later observed.
+          * In `ex03_lock_order`, the single thread acquires `A` then `B` (records `A -> B`), releases both, then acquires `B` then `A` (detects cycle `A -> B -> A`!).
+          * In `ex04_deadlock`, Thread 1 holds `A` and blocks forever on `B`, while Thread 2 holds `B` and blocks forever on `A`. Neither thread finishes acquiring a second lock, so the program freezes immediately.
+        hints:
+          - "When does a lock-order graph add an edge `M1 -> M2`?"
+          - "In `ex04`, does Thread 1 ever finish `lock_guard lockB(mutexB)`?"
+
+      - id: qz-lab05-multi-select
+        block_type: quiz_question
+        question_type: multi_select
+        difficulty: 3
+        related_block_id: th-lab05-tools
+        title: "Labo 05: True Statements About TSan & Helgrind"
+        question: "Which of the following statements about ThreadSanitizer (TSan) and Helgrind are TRUE? (Select all that apply)"
+        options:
+          - "You should NEVER run a TSan-instrumented binary under Valgrind/Helgrind."
+          - "TSan detects unjoined thread leaks (`ex06_thread_leak`), whereas Helgrind does not."
+          - "If a program prints the expected counter value (`800000`) under Helgrind, that proves there is no data race."
+          - "Both TSan and Helgrind detect `unlock()` on an unlocked mutex (`ex08_bad_unlock`) and unprotected reader accesses (`ex07_semaphore_race`)."
+        correct_answer:
+          - "You should NEVER run a TSan-instrumented binary under Valgrind/Helgrind."
+          - "TSan detects unjoined thread leaks (`ex06_thread_leak`), whereas Helgrind does not."
+          - "Both TSan and Helgrind detect `unlock()` on an unlocked mutex (`ex08_bad_unlock`) and unprotected reader accesses (`ex07_semaphore_race`)."
+        explanation: |
+          * Never combine TSan and Valgrind — build two separate directories (`build/` with TSan ON, `build-helgrind/` with TSan OFF).
+          * TSan catches `ex06_thread_leak` (`WARNING: ThreadSanitizer: thread leak`), while Helgrind exits silently (`0`).
+          * Both tools catch `ex07_semaphore_race` (read-write race) and `ex08_bad_unlock` (invalid unlock).
+          * **False option**: in `ex01_counter_race`, Helgrind printed `Résultat obtenu : 800000` (because Valgrind's heavy overhead happened to serialize the increments), yet still reported a `Possible data race`! A "correct" output value never proves the absence of a data race.
+        hints:
+          - "Remember what happened to `Résultat obtenu` when `ex01_counter_race` ran under Helgrind."
+          - "Recall the two separate CMake build folders required in Labo 05."
+
+  - id: sec-lab06
+    title: "4. Labo 06 — Skiers & Cable Car (MESA Monitor)"
+    blocks:
+      - id: th-lab06-context
+        block_type: markdown
+        title: "Full Context: Actors, Animations & The 5 Hard Requirements"
+        content: |
+          In Labo 06, you synchronize **$N$ skier threads** and **1 cable car thread** (capacity $M$) using **only a MESA monitor** (`PcoMutex` + `PcoConditionVariable`) inside `PcoCableCar` (`pcocablecar.h` / `pcocablecar.cpp`).
+
+          ### How the Provided Threads Call Your Monitor
+          * **Cable Car (`CableCarBehavior::run()`)**:
+            ```cpp
+            while (cableCar->isInService()) {
+                cableCar->loadSkiers();
+                _interface->cableCarTravelUp(...);   // GUI animation (outside monitor!)
+                cableCar->goUp();                    // sleeps 1–5s (outside monitor!)
+                cableCar->unloadSkiers();
+                _interface->cableCarTravelDown(...); // GUI animation
+                cableCar->goDown();                  // sleeps 1–5s (outside monitor!)
+            }
+            ```
+          * **Each Skier (`SkierBehavior::run()`)**:
+            ```cpp
+            for (;;) {
+                if (!cableCar->isInService()) break;
+                if (!cableCar->waitForCableCar(id)) break; // false => end of service -> go home!
+                _interface->skierGoIn(...);          // 1–5s boarding animation BEFORE goIn()!
+                cableCar->goIn(id);
+                cableCar->waitInsideCableCar(id);
+                _interface->skierGoOut(...);         // 1–5s exit animation BEFORE goOut()!
+                cableCar->goOut(id);
+                goDownTheMountain();                 // skis down & returns to station
+            }
+            ```
+          * **End of Service (`Station::launchStation()`)**: when the user presses **ENTER**, `main` calls `cableCar->endService()` and joins all threads.
+
+          ### The 5 Non-Negotiable Specification Rules
+          1. **Capacity**: load at most $M$ skiers per trip.
+          2. **No Late-Comers**: load **only skiers already waiting** when `loadSkiers()` starts — any skier arriving *during* boarding must wait for the **next** trip (even if fewer than $M$ skiers were waiting!).
+          3. **Empty Station**: if `nbSkiersWaiting == 0`, the cable car does **not** stop — it immediately goes back up empty.
+          4. **Full Handshake**: the cable car must NOT depart until all boarding skiers have called `goIn(id)`, and must NOT descend until all riders have called `goOut(id)`.
+          5. **Clean Shutdown (`endService()`)**: works if ENTER is pressed at startup, **during loading**, during `goUp()`, or during `goDown()`. Waiting skiers return `false` from `waitForCableCar()` and exit; skiers already boarding/inside finish their trip and ski down; the cable car finishes its current cycle and stops at the **bottom station**.
+
+      - id: diag-lab06-seq
+        block_type: kroki
+        diagram_type: mermaid
+        title: "Labo 06: MESA Monitor Handshake Across 4 Condition Variables"
+        caption: "Notice that GUI animations (skierGoIn, goUp, skierGoOut) run OUTSIDE monitorMutex so other threads are never frozen."
+        source: |
+          sequenceDiagram
+            autonumber
+            participant S as Skier Threads
+            participant M as PcoCableCar (MESA Monitor)
+            participant C as CableCar Thread
+
+            S->>M: waitForCableCar() [myTrip = currentTrip, sleeps on waitingForCableCar]
+            C->>M: loadSkiers() [loading=true, boardingSlots=min(waiting,M)]
+            M-->>S: waitingForCableCar.notifyAll()
+            C->>M: waits on allBoarded (while boardingSlots>0 || skiersBoarding>0)
+            Note over S: Skier takes slot (boardingSlots--, skiersBoarding++), unlocks & animates skierGoIn()
+            S->>M: goIn() [nbSkiersInside++, skiersBoarding--]
+            M-->>C: allBoarded.notifyOne() [when boardingSlots==0 && skiersBoarding==0]
+            Note over C: loadSkiers() sets loading=false, currentTrip++, unlocks & runs goUp()
+            S->>M: waitInsideCableCar() [sleeps on waitingInsideCableCar while !unloading]
+            C->>M: unloadSkiers() [unloading=true, waitingInsideCableCar.notifyAll()]
+            C->>M: waits on allUnloaded (while nbSkiersInside > 0)
+            Note over S: Skier wakes, unlocks & animates skierGoOut()
+            S->>M: goOut() [nbSkiersInside--]
+            M-->>C: allUnloaded.notifyOne() [when nbSkiersInside == 0]
+            Note over C: unloadSkiers() sets unloading=false, unlocks & runs goDown()
+
+      - id: code-lab06-monitor
+        block_type: code
+        language: cpp
+        filename: "pco26_lab06/code/src/pcocablecar.cpp"
+        title: "Complete MESA Monitor Implementation (PcoCableCar)"
+        code: |
+          bool PcoCableCar::waitForCableCar(int /*id*/) {
+              monitorMutex.lock();
+              if (!inService) { monitorMutex.unlock(); return false; }
+
+              unsigned int myTrip = loading ? currentTrip + 1 : currentTrip;
+              nbSkiersWaiting++;
+
+              while (inService && !(loading && currentTrip >= myTrip && boardingSlots > 0)) {
+                  waitingForCableCar.wait(&monitorMutex);
+              }
+              nbSkiersWaiting--;
+
+              if (!inService) { monitorMutex.unlock(); return false; }
+              boardingSlots--;
+              skiersBoarding++;
+              monitorMutex.unlock();
+              return true;
+          }
+
+          void PcoCableCar::goIn(int /*id*/) {
+              monitorMutex.lock();
+              nbSkiersInside++;
+              skiersBoarding--;
+              if (boardingSlots == 0 && skiersBoarding == 0) allBoarded.notifyOne();
+              monitorMutex.unlock();
+          }
+
+          void PcoCableCar::loadSkiers() {
+              monitorMutex.lock();
+              if (!inService || nbSkiersWaiting == 0 || capacity == 0) {
+                  monitorMutex.unlock();
+                  return;
+              }
+              loading = true;
+              boardingSlots = std::min(nbSkiersWaiting, capacity);
+              skiersBoarding = 0;
+              waitingForCableCar.notifyAll();
+              while (boardingSlots > 0 || skiersBoarding > 0) {
+                  allBoarded.wait(&monitorMutex);
+              }
+              loading = false;
+              currentTrip++;
+              monitorMutex.unlock();
+          }
+
+          void PcoCableCar::endService() {
+              monitorMutex.lock();
+              inService = false;
+              boardingSlots = 0;
+              waitingForCableCar.notifyAll();
+              allBoarded.notifyOne();
+              monitorMutex.unlock();
+          }
+        highlight_lines: [5, 8, 24, 35, 38, 49, 51]
+        annotations:
+          - line: 5
+            note: "Trip gating: if loading is already true, this late-arriving skier gets currentTrip + 1 and CANNOT board the current trip!"
+          - line: 8
+            note: "MESA mandatory while-loop: re-checks inService, loading, trip eligibility, and available slots after every wakeup."
+          - line: 24
+            note: "Wakes loadSkiers() only when all boarding slots are claimed (or cancelled by endService) AND every boarding skier called goIn()."
+          - line: 35
+            note: "Captures min(nbSkiersWaiting, capacity) at the exact start of loading."
+          - line: 38
+            note: "Must wait for BOTH boardingSlots (not yet woken) and skiersBoarding (currently playing skierGoIn animation)."
+          - line: 49
+            note: "Cancels any untaken boardingSlots so loadSkiers() won't wait forever for skiers who wake up and see !inService."
+          - line: 51
+            note: "Wakes loadSkiers() immediately if skiersBoarding == 0 when endService() fires!"
+
+      - id: deriv-lab06-endservice
+        block_type: derivation
+        title: "Worked Trace: Why Splitting boardingSlots & skiersBoarding Prevents Deadlock on endService()"
+        problem: |
+          Suppose `capacity = 5`, and 3 skiers (S1, S2, S3) are waiting at the station when `loadSkiers()` starts (`boardingSlots = 3`, `skiersBoarding = 0`).
+          S1 wakes up, claims a slot (`boardingSlots = 2`, `skiersBoarding = 1`), and starts its 3-second `skierGoIn()` animation.
+          Before S2 and S3 wake up, the user presses **ENTER** (`endService()`). Trace what happens!
+        steps:
+          - title: "What endService() executes"
+            prompt: "Which variables and condition variables must `endService()` touch?"
+            content: |
+              `inService = false;`
+              `boardingSlots = 0;` (cancels the 2 untaken slots!)
+              `waitingForCableCar.notifyAll();` (wakes S2 and S3)
+              `allBoarded.notifyOne();` (in case `skiersBoarding` were already 0)
+          - title: "What happens to S2 and S3 (still in waitForCableCar)"
+            content: |
+              S2 and S3 wake up from `waitingForCableCar.wait()`, exit the `while` loop because `inService == false`, decrement `nbSkiersWaiting`, and return **`false`** $\implies$ they break out of `SkierBehavior::run()` and go home!
+          - title: "What happens to S1 (already mid-boarding)"
+            content: |
+              S1 finishes its `skierGoIn()` animation and calls `goIn(1)`:
+              `nbSkiersInside` becomes `1`, `skiersBoarding` drops from `1` to `0`.
+              Now `boardingSlots == 0 && skiersBoarding == 0` is **true** $\implies$ S1 calls `allBoarded.notifyOne()`, then waits in `waitInsideCableCar(1)`.
+          - title: "What happens to the Cable Car"
+            content: |
+              `loadSkiers()` wakes up, sets `loading = false; currentTrip++;`, and finishes its current cycle:
+              `goUp()` $\to$ `unloadSkiers()` (unloads S1!) $\to$ `goDown()` $\to$ checks `while (cableCar->isInService())` (`false`) $\to$ stops cleanly at the bottom station!
+              S1 skis down `goDownTheMountain()`, sees `!isInService()`, and exits.
+        conclusion: |
+          If we had instead used a single counter `skiersToBoard = 3` decremented only in `goIn()`, then S2 and S3 returning `false` would have left `skiersToBoard == 2` forever $\to$ **guaranteed deadlock**!
+
+      - id: ref-lab06-rubric
+        block_type: reflection_rubric
+        title: "Exam Synthesis: Designing the Unloading Phase & Avoiding Monitor Lock Traps"
+        answer_mode: text
+        prompt: |
+          1. Explain how `waitInsideCableCar()`, `unloadSkiers()`, and `goOut()` synchronize at the summit so the cable car **never descends** while a skier is still inside (even during the 1–5s `skierGoOut()` animation).
+          2. Why must `goUp()` and `goDown()` **NOT** lock `monitorMutex`?
+        self_check_criteria:
+          - "Used a boolean `unloading` flag (initially `false`) and a `while (!unloading)` loop in `waitInsideCableCar()`."
+          - "In `unloadSkiers()`, set `unloading = true`, called `waitingInsideCableCar.notifyAll()`, waited in `while (nbSkiersInside > 0)` on `allUnloaded`, and reset `unloading = false` before returning."
+          - "In `goOut()`, decremented `nbSkiersInside` and called `allUnloaded.notifyOne()` when `nbSkiersInside == 0`."
+          - "Explained that holding `monitorMutex` during `goUp()`/`goDown()` would block skiers at the bottom station from calling `waitForCableCar()` and block `endService()` during the entire trip."
+        model_answer: |
+          ### 1. Unloading Protocol
+          * `waitInsideCableCar()`: locks `monitorMutex`, waits in `while (!unloading) waitingInsideCableCar.wait(&monitorMutex);`, then unlocks so the skier can run the `skierGoOut()` animation outside the monitor.
+          * `unloadSkiers()`: locks `monitorMutex`; if `nbSkiersInside > 0`, sets `unloading = true`, calls `waitingInsideCableCar.notifyAll()`, waits in `while (nbSkiersInside > 0) allUnloaded.wait(&monitorMutex);`, and resets `unloading = false` before unlocking.
+          * `goOut()`: locks `monitorMutex`, decrements `nbSkiersInside--`, and if `nbSkiersInside == 0` calls `allUnloaded.notifyOne()`.
+
+          ### 2. Why `goUp()` / `goDown()` Must NOT Lock `monitorMutex`
+          `goUp()` and `goDown()` sleep for 1–5 seconds. Holding `monitorMutex` during travel would freeze the entire monitor: skiers arriving at the bottom station could not enter `waitForCableCar()`, skiers inside could not enter `waitInsideCableCar()`, and pressing ENTER (`endService()`) would hang until the trip finished.
+
+      - id: qz-lab06-latecomers
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 4
+        related_block_id: code-lab06-monitor
+        title: "Labo 06: Preventing Late-Comers During Loading"
+        question: "Suppose `capacity = 5` and 2 skiers (S1, S2) are waiting when `loadSkiers()` starts (`currentTrip = 0`). While S1 and S2 are waking up, Skier S3 finishes skiing and calls `waitForCableCar(3)`. How does our MESA monitor ensure S3 waits for the *next* trip?"
+        options:
+          - "Because `loading` is already `true`, S3 snapshots `myTrip = currentTrip + 1` (= 1), so `currentTrip >= myTrip` (`0 >= 1`) is `false` until `loadSkiers()` finishes and increments `currentTrip`."
+          - "Because `loadSkiers()` holds `monitorMutex` until S1 and S2 finish `skierGoIn()`, so S3 cannot enter `waitForCableCar()` at all."
+          - "Because `boardingSlots` is always set to 0 for any skier with `id > 2`."
+          - "Because `waitForCableCar()` calls `notifyOne()` instead of `notifyAll()`."
+        correct_answer: "Because `loading` is already `true`, S3 snapshots `myTrip = currentTrip + 1` (= 1), so `currentTrip >= myTrip` (`0 >= 1`) is `false` until `loadSkiers()` finishes and increments `currentTrip`."
+        explanation: |
+          When `loadSkiers()` waits on `allBoarded.wait(&monitorMutex)`, `monitorMutex` is **unlocked**, so S3 *can* enter `waitForCableCar()`. Without trip gating, S3 could steal one of the 2 `boardingSlots` intended for S1/S2!
+          By assigning `myTrip = loading ? currentTrip + 1 : currentTrip`, S3 is tagged for trip `1` and cannot pass the `while` predicate `currentTrip >= myTrip` during trip `0`.
+        hints:
+          - "Does `allBoarded.wait(&monitorMutex)` keep `monitorMutex` locked or release it?"
+          - "Look at line 5 of `pcocablecar.cpp`: what value does `myTrip` get when `loading == true`?"
+
+      - id: qz-lab06-mesa-notify
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 3
+        related_block_id: code-lab06-monitor
+        title: "Labo 06: Why notifyAll() Is Needed on waitingForCableCar"
+        question: "In `loadSkiers()`, why is `waitingForCableCar.notifyAll()` safer than calling `waitingForCableCar.notifyOne()` `boardingSlots` times?"
+        options:
+          - "Because skiers waiting on `waitingForCableCar` can have different `myTrip` predicates (e.g., late-comers for `currentTrip + 1`), so `notifyOne()` might wake an ineligible skier and leave an eligible skier asleep."
+          - "Because `PcoConditionVariable` does not implement `notifyOne()`."
+          - "Because in a MESA monitor, `notifyOne()` immediately unlocks `monitorMutex`."
+          - "Because `notifyAll()` guarantees that woken threads skip re-checking their `while` loop."
+        correct_answer: "Because skiers waiting on `waitingForCableCar` can have different `myTrip` predicates (e.g., late-comers for `currentTrip + 1`), so `notifyOne()` might wake an ineligible skier and leave an eligible skier asleep."
+        explanation: |
+          Whenever threads blocked on the same condition variable have **different wake predicates** (here `currentTrip >= myTrip`), `notifyOne()` can wake a thread whose predicate is still `false` (which goes right back to sleep, losing the signal!). `notifyAll()` wakes everyone so every eligible thread gets a chance to re-check its `while` loop.
+          * `PcoConditionVariable` has both `notifyOne()` and `notifyAll()`.
+          * In MESA (Signal-and-Continue), neither `notifyOne()` nor `notifyAll()` unlocks `monitorMutex`, and woken threads ALWAYS re-check their `while` loop.
+        hints:
+          - "Can two threads waiting on `waitingForCableCar` have different `myTrip` values?"
+          - "What happens if `notifyOne()` wakes a thread whose `while` condition is still `false`?"
+
+      - id: qz-lab06-empty-station
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 2
+        related_block_id: th-lab06-context
+        title: "Labo 06: Empty Station Behavior"
+        question: "What should `PcoCableCar::loadSkiers()` do if `nbSkiersWaiting == 0` when the cable car arrives at the bottom station?"
+        options:
+          - "Return immediately without blocking, so the cable car departs back up to the summit empty."
+          - "Block on `waitingForCableCar` until at least 1 skier arrives."
+          - "Block until `capacity` skiers have arrived."
+          - "Call `endService()` and terminate the cable car thread."
+        correct_answer: "Return immediately without blocking, so the cable car departs back up to the summit empty."
+        explanation: |
+          The Labo 06 specification explicitly states: *"Si aucun skieur n'est présent à la station, le téléphérique ne s'arrête pas et remonte."* Therefore `loadSkiers()` checks `if (!inService || nbSkiersWaiting == 0 || capacity == 0)` and unlocks + returns immediately. Similarly, `unloadSkiers()` returns immediately when `nbSkiersInside == 0`.
+        hints:
+          - "Recall Figure 2 of Labo 06: does the cable car ever wait for skiers to arrive at an empty station?"
+          - "What happens if `endService()` is called while the station is empty if `loadSkiers()` doesn't block?"
+
+  - id: sec-final-drill
+    title: "5. Cross-Lab Exam Synthesis & Quick Reference"
+    blocks:
+      - id: fc-cross-lab-primitives
+        block_type: flashcard
+        title: "Choosing Between Semaphores (Lab 4) and MESA Monitors (Lab 6)"
+        front: "Compare how **condition state** and **lost signals** behave in `PcoSemaphore` (Lab 04) vs. `PcoConditionVariable` (Lab 06)."
+        back: |
+          * **`PcoSemaphore` (Lab 04)**: **Stateful** (has an integer counter). A `release()` before `acquire()` is **remembered** (increments counter), so signals are never lost. Strong FIFO queue.
+          * **`PcoConditionVariable` (Lab 06)**: **Stateless** (no counter). A `notifyOne()`/`notifyAll()` when `m_nbWaiting == 0` is **permanently lost**. State MUST be stored in member variables protected by `PcoMutex`, and `wait(&monitorMutex)` MUST be inside a `while` loop.
+        hint: "Which one remembers a signal sent before anyone is waiting?"
+        tags: ["pco", "semaphores", "condition-variable", "mesa"]
+
+      - id: qz-cross-lab-tsan
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 4
+        related_block_id: th-overview-map
+        title: "Cross-Lab: Running TSan on a Buggy Labo 04 or Labo 06"
+        question: "Suppose in Labo 06 you forgot to lock `monitorMutex` inside `PcoCableCar::isInService()` (so `CableCarBehavior` and `SkierBehavior` read `inService` without a lock while `main` writes `inService = false` in `endService()`). What would ThreadSanitizer report?"
+        options:
+          - "A `data race` on `inService` (unsynchronized read in `isInService()` vs. write in `endService()`), exiting with code `66`."
+          - "Nothing, because reading a `bool` in C++ is always atomic and race-free."
+          - "A `lock-order-inversion` because `endService()` locked `monitorMutex`."
+          - "A `thread leak` because `isInService()` returned `false`."
+        correct_answer: "A `data race` on `inService` (unsynchronized read in `isInService()` vs. write in `endService()`), exiting with code `66`."
+        explanation: |
+          In C++, a plain `bool` is **NOT** atomic! Concurrent unsynchronized read + write on `inService` is Undefined Behavior (a data race) — exactly like `ex07_semaphore_race` in Labo 05 where the writer locked but the reader did not. That is why the Labo 06 stub explicitly commented: *"Lire l'état partagé est une opération du moniteur."*
+          * TSan catches the read-write data race and exits with code `66`.
+        hints:
+          - "Compare this to `ex07_semaphore_race` in Labo 05, where the writer used a semaphore and the reader did not."
+          - "Is a plain `bool` (not `std::atomic<bool>`) safe to read while another thread writes to it?"
