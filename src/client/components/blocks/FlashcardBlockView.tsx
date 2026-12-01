@@ -36,7 +36,7 @@ export const FlashcardBlockView: React.FC<Props> = ({
       <div
         className={`relative rounded-2xl border transition-all duration-300 shadow-xs hover:shadow-md ${
           isFlipped
-            ? 'bg-gradient-to-br from-indigo-50/90 via-white to-indigo-50/40 border-indigo-200'
+            ? 'bg-gradient-to-br from-indigo-50/90 via-white to-indigo-50/40 dark:from-slate-900 dark:via-slate-900 dark:to-sky-950/40 border-indigo-200 dark:border-sky-800/60'
             : 'bg-white border-slate-200'
         }`}
       >

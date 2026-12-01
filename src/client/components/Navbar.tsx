@@ -1,11 +1,13 @@
 import React from 'react';
-import { Compass, BookMarked, BrainCircuit, Sparkles } from 'lucide-react';
+import { Compass, BookMarked, BrainCircuit, Sparkles, Sun, Moon } from 'lucide-react';
 
 interface Props {
   currentView: 'dashboard' | 'guide' | 'srs' | 'bookmarks';
   onNavigate: (view: 'dashboard' | 'srs' | 'bookmarks') => void;
   dueSrsCount: number;
   bookmarkCount: number;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
 }
 
 export const Navbar: React.FC<Props> = ({
@@ -13,6 +15,8 @@ export const Navbar: React.FC<Props> = ({
   onNavigate,
   dueSrsCount,
   bookmarkCount,
+  theme,
+  onToggleTheme,
 }) => {
   return (
     <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-xs">
@@ -77,6 +81,20 @@ export const Navbar: React.FC<Props> = ({
               <span className="ml-1 text-[11px] text-slate-400 font-mono font-medium">
                 ({bookmarkCount})
               </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="ml-1 p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 transition"
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {theme === 'dark' ? (
+              <Sun className="w-4 h-4 text-amber-400" />
+            ) : (
+              <Moon className="w-4 h-4" />
             )}
           </button>
         </nav>

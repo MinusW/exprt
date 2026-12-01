@@ -287,7 +287,7 @@ export const KrokiBlockView: React.FC<Props> = ({ block, onNodeClick }) => {
         {!loading && !error && inlineSvg && (
           <div
             onClick={handleSvgClick}
-            className={`flex items-center justify-center [&>svg]:max-w-none ${
+            className={`kroki-svg-container flex items-center justify-center [&>svg]:max-w-none ${
               onNodeClick ? '[&_.node]:cursor-pointer [&_.node:hover]:opacity-80' : ''
             }`}
             style={{
@@ -372,7 +372,7 @@ export const KrokiBlockView: React.FC<Props> = ({ block, onNodeClick }) => {
             >
               <div
                 onClick={handleSvgClick}
-                className={`[&>svg]:max-w-none ${
+                className={`kroki-svg-container [&>svg]:max-w-none ${
                   onNodeClick ? '[&_.node]:cursor-pointer [&_.node:hover]:opacity-80' : ''
                 }`}
                 style={{

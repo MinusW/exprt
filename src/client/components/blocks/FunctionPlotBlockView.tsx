@@ -200,7 +200,7 @@ export const FunctionPlotBlockView: React.FC<Props> = ({ block }) => {
                   y1={PAD.top}
                   x2={sx}
                   y2={PAD.top + plotH}
-                  stroke="#e2e8f0"
+                  className="stroke-slate-200 dark:stroke-slate-700/70"
                   strokeDasharray="3 3"
                 />
                 <text
@@ -208,7 +208,7 @@ export const FunctionPlotBlockView: React.FC<Props> = ({ block }) => {
                   y={PAD.top + plotH + 16}
                   textAnchor="middle"
                   fontSize="11"
-                  fill="#64748b"
+                  className="fill-slate-500 dark:fill-slate-400"
                 >
                   {t.label}
                 </text>
@@ -225,7 +225,7 @@ export const FunctionPlotBlockView: React.FC<Props> = ({ block }) => {
                   y1={sy}
                   x2={PAD.left + plotW}
                   y2={sy}
-                  stroke="#e2e8f0"
+                  className="stroke-slate-200 dark:stroke-slate-700/70"
                   strokeDasharray="3 3"
                 />
                 <text
@@ -233,7 +233,7 @@ export const FunctionPlotBlockView: React.FC<Props> = ({ block }) => {
                   y={sy + 4}
                   textAnchor="end"
                   fontSize="11"
-                  fill="#64748b"
+                  className="fill-slate-500 dark:fill-slate-400"
                 >
                   {t.label}
                 </text>
@@ -248,7 +248,7 @@ export const FunctionPlotBlockView: React.FC<Props> = ({ block }) => {
             width={plotW}
             height={plotH}
             fill="none"
-            stroke="#cbd5e1"
+            className="stroke-slate-300 dark:stroke-slate-600"
           />
           {zeroX !== null && (
             <line
@@ -256,7 +256,7 @@ export const FunctionPlotBlockView: React.FC<Props> = ({ block }) => {
               y1={PAD.top}
               x2={zeroX}
               y2={PAD.top + plotH}
-              stroke="#64748b"
+              className="stroke-slate-500 dark:stroke-slate-400"
               strokeWidth="1.2"
             />
           )}
@@ -266,7 +266,7 @@ export const FunctionPlotBlockView: React.FC<Props> = ({ block }) => {
               y1={zeroY}
               x2={PAD.left + plotW}
               y2={zeroY}
-              stroke="#64748b"
+              className="stroke-slate-500 dark:stroke-slate-400"
               strokeWidth="1.2"
             />
           )}

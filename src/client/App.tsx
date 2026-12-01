@@ -58,6 +58,31 @@ export const App: React.FC = () => {
   const [currentView, setCurrentView] = useState<AppView>(initialRoute.view);
   const [selectedGuideId, setSelectedGuideId] = useState<string | null>(initialRoute.guideId);
   const [pendingSectionId, setPendingSectionId] = useState<string | null>(initialRoute.sectionId);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      const stored = localStorage.getItem('exprt-theme');
+      if (stored === 'dark' || stored === 'light') return stored;
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        return 'dark';
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'light';
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem('exprt-theme', theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const {
     isInitialized,
@@ -177,7 +202,7 @@ export const App: React.FC = () => {
   const dueSrsCount = srs.items.filter((i) => i.due_date <= now).length;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
+    <div className="min-h-screen bg-slate-50 dark:bg-[#0b1120] text-slate-900 dark:text-slate-100 font-sans transition-colors duration-200">
       <Navbar
         currentView={currentView}
         onNavigate={(view) => {
@@ -185,6 +210,8 @@ export const App: React.FC = () => {
         }}
         dueSrsCount={dueSrsCount}
         bookmarkCount={bookmarks.bookmarks.length}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       {loading && !isInitialized ? (
