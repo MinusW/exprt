@@ -451,9 +451,9 @@ export const GuideViewer: React.FC<Props> = ({
             </div>
 
             {/* Window Sizing & Notes Controls */}
-            <div className="flex items-center space-x-2 flex-shrink-0">
-              {/* Width Sizing Control */}
-              <div className="flex items-center bg-slate-100 rounded-lg p-0.5 text-xs text-slate-600 gap-0.5" title="Reading column width (or drag card borders)">
+            <div className="flex items-center space-x-1.5 sm:space-x-2 flex-shrink-0">
+              {/* Width Sizing Control (desktop only; mobile is always full width) */}
+              <div className="hidden md:flex items-center bg-slate-100 rounded-lg p-0.5 text-xs text-slate-600 gap-0.5" title="Reading column width (or drag card borders)">
                 <button
                   type="button"
                   onClick={() => handleSetWidth('compact')}
@@ -632,7 +632,7 @@ export const GuideViewer: React.FC<Props> = ({
       </div>
 
       {/* Guide Content + Optional Side Notes Panel */}
-      <div className="px-4 sm:px-6 pt-6">
+      <div className="px-2.5 sm:px-6 pt-4 sm:pt-6">
         <div
           ref={containerRef}
           style={customWidthPx ? { maxWidth: `${customWidthPx}px` } : undefined}

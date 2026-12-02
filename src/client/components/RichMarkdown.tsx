@@ -94,6 +94,11 @@ export function renderRichMarkdown(text: string): string {
     }
   });
 
+  // Wrap tables in a horizontally scrollable container so wide tables never overflow mobile viewports
+  html = html.replace(/<table(\s[^>]*)?>[\s\S]*?<\/table>/g, (tableHtml) => {
+    return `<div class="overflow-x-auto max-w-full my-3 -mx-1 px-1">${tableHtml}</div>`;
+  });
+
   return html;
 }
 
@@ -101,7 +106,7 @@ export const RichMarkdown: React.FC<Props> = ({ content, className = '' }) => {
   const htmlContent = useMemo(() => renderRichMarkdown(content), [content]);
 
   return (
-    <div className={`prose prose-slate dark:prose-invert max-w-none text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-sans ${className}`}>
+    <div className={`prose prose-slate dark:prose-invert max-w-none min-w-0 break-words text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-sans ${className}`}>
       <div
         className="[&>h1]:text-xl [&>h1]:font-bold [&>h1]:text-slate-900 dark:[&>h1]:text-slate-100 [&>h1]:mt-5 [&>h1]:mb-3
                    [&>h2]:text-lg [&>h2]:font-bold [&>h2]:text-slate-900 dark:[&>h2]:text-slate-100 [&>h2]:mt-4 [&>h2]:mb-2.5 [&>h2]:border-b [&>h2]:border-slate-200 dark:[&>h2]:border-slate-700 [&>h2]:pb-1
@@ -111,10 +116,11 @@ export const RichMarkdown: React.FC<Props> = ({ content, className = '' }) => {
                    [&>ul]:list-disc [&>ul]:pl-5 [&>ul]:my-2.5 [&>ul>li]:my-1
                    [&>ol]:list-decimal [&>ol]:pl-5 [&>ol]:my-2.5 [&>ol>li]:my-1
                    [&>blockquote]:border-l-4 [&>blockquote]:border-sky-400 dark:[&>blockquote]:border-sky-500 [&>blockquote]:bg-sky-50/50 dark:[&>blockquote]:bg-sky-950/40 [&>blockquote]:pl-4 [&>blockquote]:pr-3 [&>blockquote]:py-2.5 [&>blockquote]:my-3 [&>blockquote]:rounded-r [&>blockquote]:italic [&>blockquote]:text-slate-700 dark:[&>blockquote]:text-slate-300
-                   [&>table]:w-full [&>table]:my-3 [&>table]:border-collapse [&>table]:border [&>table]:border-slate-200 dark:[&>table]:border-slate-700
-                   [&>table_th]:bg-slate-100 dark:[&>table_th]:bg-slate-800 [&>table_th]:text-slate-900 dark:[&>table_th]:text-slate-100 [&>table_th]:p-2 [&>table_th]:border [&>table_th]:border-slate-200 dark:[&>table_th]:border-slate-700 [&>table_th]:text-left [&>table_th]:font-semibold
-                   [&>table_td]:p-2 [&>table_td]:border [&>table_td]:border-slate-200 dark:[&>table_td]:border-slate-700 dark:[&>table_td]:text-slate-200
-                   [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:bg-slate-100 dark:[&_:not(pre)>code]:bg-slate-800 [&_:not(pre)>code]:text-slate-800 dark:[&_:not(pre)>code]:text-sky-300 [&_:not(pre)>code]:rounded [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-xs [&_:not(pre)>code]:border [&_:not(pre)>code]:border-slate-200 dark:[&_:not(pre)>code]:border-slate-700"
+                   [&_table]:w-full [&_table]:border-collapse [&_table]:border [&_table]:border-slate-200 dark:[&_table]:border-slate-700
+                   [&_table_th]:bg-slate-100 dark:[&_table_th]:bg-slate-800 [&_table_th]:text-slate-900 dark:[&_table_th]:text-slate-100 [&_table_th]:p-2 [&_table_th]:border [&_table_th]:border-slate-200 dark:[&_table_th]:border-slate-700 [&_table_th]:text-left [&_table_th]:font-semibold
+                   [&_table_td]:p-2 [&_table_td]:border [&_table_td]:border-slate-200 dark:[&_table_td]:border-slate-700 dark:[&_table_td]:text-slate-200
+                   [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:bg-slate-100 dark:[&_:not(pre)>code]:bg-slate-800 [&_:not(pre)>code]:text-slate-800 dark:[&_:not(pre)>code]:text-sky-300 [&_:not(pre)>code]:rounded [&_:not(pre)>code]:font-mono [&_:not(pre)>code]:text-xs [&_:not(pre)>code]:border [&_:not(pre)>code]:border-slate-200 dark:[&_:not(pre)>code]:border-slate-700
+                   [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:py-1"
         dangerouslySetInnerHTML={{ __html: htmlContent }}
       />
     </div>

@@ -197,12 +197,12 @@ export const KrokiBlockView: React.FC<Props> = ({ block, onNodeClick }) => {
   return (
     <div className="my-6 border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden select-none">
       {/* Header bar */}
-      <div className="flex items-center justify-between px-4 py-2 bg-slate-50 border-b border-slate-200 text-slate-700 text-xs">
-        <div className="flex items-center space-x-2">
-          <span className="font-semibold text-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2 bg-slate-50 border-b border-slate-200 text-slate-700 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span className="font-semibold text-slate-800 break-words">
             {block.title || `${block.diagram_type.toUpperCase()} Diagram`}
           </span>
-          <span className="px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700 text-[10px] font-semibold uppercase">
+          <span className="px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700 text-[10px] font-semibold uppercase flex-shrink-0">
             {block.diagram_type}
           </span>
           <span className="hidden sm:inline-flex items-center space-x-1 text-[10px] text-slate-400">
@@ -211,7 +211,7 @@ export const KrokiBlockView: React.FC<Props> = ({ block, onNodeClick }) => {
           </span>
         </div>
 
-        <div className="flex items-center space-x-1">
+        <div className="flex items-center space-x-1 flex-shrink-0">
           <button
             onClick={handleZoomOut}
             className="p-1 rounded hover:bg-slate-200 text-slate-600 transition"
@@ -261,9 +261,9 @@ export const KrokiBlockView: React.FC<Props> = ({ block, onNodeClick }) => {
       <div
         ref={inlineCanvasRef}
         onPointerDown={startPan}
-        className={`p-4 bg-slate-50/50 flex items-center justify-center min-h-[180px] overflow-hidden ${
-          isPanning ? 'cursor-grabbing' : 'cursor-grab'
-        }`}
+        className={`p-2 sm:p-4 bg-slate-50/50 flex items-center justify-center min-h-[160px] sm:min-h-[180px] overflow-hidden ${
+          zoom > 1 ? 'touch-none' : 'touch-pan-y'
+        } ${isPanning ? 'cursor-grabbing' : 'cursor-grab'}`}
       >
         {loading && (
           <div className="flex items-center space-x-2 text-slate-500 text-xs py-8">
@@ -287,7 +287,9 @@ export const KrokiBlockView: React.FC<Props> = ({ block, onNodeClick }) => {
         {!loading && !error && inlineSvg && (
           <div
             onClick={handleSvgClick}
-            className={`kroki-svg-container flex items-center justify-center [&>svg]:max-w-none ${
+            className={`kroki-svg-container flex items-center justify-center w-full ${
+              zoom > 1 ? '[&>svg]:max-w-none' : '[&>svg]:max-w-full [&>svg]:h-auto'
+            } ${
               onNodeClick ? '[&_.node]:cursor-pointer [&_.node:hover]:opacity-80' : ''
             }`}
             style={{

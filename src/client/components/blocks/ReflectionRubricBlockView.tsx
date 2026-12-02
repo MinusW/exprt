@@ -49,8 +49,8 @@ export const ReflectionRubricBlockView: React.FC<Props> = ({
   return (
     <div className="my-6 border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 border-b border-slate-200">
-        <div className="flex items-center space-x-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 bg-slate-50 border-b border-slate-200">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
           {isPaperMode ? (
             <FileEdit className="w-4 h-4 text-slate-700" />
           ) : isCodeMode ? (

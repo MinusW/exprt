@@ -153,8 +153,8 @@ export const QuizBlockView: React.FC<Props> = ({
       }`}
     >
       {/* Quiz Question Header */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-amber-50/70 border-b border-amber-100">
-        <div className="flex items-center space-x-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 bg-amber-50/70 border-b border-amber-100">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
           <HelpCircle className="w-4 h-4 text-amber-600" />
           <span className="font-semibold text-slate-800 text-xs sm:text-sm">
             {block.title || 'Check Your Understanding'}
