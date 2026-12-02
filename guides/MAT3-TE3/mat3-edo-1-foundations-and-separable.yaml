@@ -1,0 +1,485 @@
+id: mat3-edo-1-foundations-and-separable
+title: "MAT3 EDO (1/4): Foundations & First-Order Separable ODEs"
+description: "Build a rock-solid foundation in ordinary differential equations: verifying solutions, solving first-order separable ODEs and Cauchy initial value problems, handling singular solutions, and modeling decay, logistic growth, Torricelli draining, and change-of-variable reductions."
+category: Mathematics
+track: "MAT3 - Mathématiques 3 (HEIG-VD)"
+track_order: 2
+estimated_minutes: 55
+tags:
+  - math
+  - differential-equations
+  - separable-ode
+  - cauchy-problem
+  - mat3
+prerequisites:
+  - mat3-complex-to-harmonic-oscillations
+sources:
+  - title: "MAT3 Exercices — Chapitre 2: Équations différentielles"
+    url_or_path: "sources/MAT3-TE3/MAT3-2627-Exercices-EDO.pdf"
+    notes: "Introduction (Ex. 2.1–2.4), Section 2.1 Separable ODEs (Ex. 2.5–2.8), and related applications (Ex. 2.26, 2.27, 2.33, 2.35, 2.36)"
+
+sections:
+  - id: sec-ode-foundations
+    title: "1. What Is an ODE? Order, Solutions & Verification"
+    blocks:
+      - id: th-ode-definitions
+        block_type: markdown
+        title: "Core Vocabulary: ODE, Order, General vs. Particular Solution"
+        content: |
+          An **ordinary differential equation (ODE / EDO)** is an equation linking an independent variable (such as $x$ or $t$), an unknown function $y(x)$, and one or more of its derivatives $y', y'', \dots, y^{(n)}$.
+
+          * **Order (*ordre*):** The order of the **highest derivative** appearing in the equation.
+            * $y' + 3x^2 y = 6x^2$ is **order 1**.
+            * $x y' y'' = y y'' + 1$ is **order 2** (even though $y'$ and $y''$ are multiplied together, the highest derivative is $y''$).
+            * $(y')^3 + y = 0$ is **order 1** — do **not** confuse the *power* of a derivative with its *order*!
+          * **Solution:** Any sufficiently differentiable function $f(x)$ that makes the ODE identically true on an interval when we substitute $y = f(x)$, $y' = f'(x)$, etc.
+          * **General solution (*solution générale*):** The family of **all** solutions of the ODE. Typically, an $n$-th order ODE has $n$ independent real integration constants $C_1, \dots, C_n \in \mathbb{R}$.
+          * **Initial Value Problem / Cauchy Problem (*problème à condition initiale / problème de Cauchy*):** An ODE paired with conditions at a starting point $x_0$ (e.g., $y(x_0) = y_0$ for order 1; $y(x_0) = y_0$ and $y'(x_0) = v_0$ for order 2) that pin down the unique integration constant(s).
+
+          ### How to Verify a Solution (Ex. 2.1–2.3)
+          You do **not** need to solve an ODE to verify whether a candidate function $y(x)$ is a solution:
+          1. Differentiate $y(x)$ as many times as the order of the ODE requires.
+          2. Substitute $y, y', y'', \dots$ into the **left-hand side (LHS)** and **right-hand side (RHS)** separately.
+          3. Simplify both sides and confirm they are identically equal on the domain.
+
+          ### Power-Function Trial Solution (Ansatz)
+          Sometimes you are told to look for solutions of a specific form, such as $y(x) = x^r$ for $x > 0$ (Ex. 2.4). Differentiating gives $y' = r x^{r-1}$ and $y'' = r(r-1)x^{r-2}$. Substituting into an Euler-Cauchy equation like $x^2 y'' + a x y' + b y = 0$ factors out $x^r > 0$ and leaves a simple quadratic equation in $r$!
+
+      - id: deriv-verify-and-ansatz
+        block_type: derivation
+        title: "Worked Example: Power-Function Ansatz (Ex. 2.4 Style)"
+        problem: |
+          Find the general solution of $y'' + \frac{3}{x} y' - \frac{15}{x^2} y = 0$ for $x > 0$ by searching for power functions of the form $y(x) = x^r$ ($r \in \mathbb{R}$).
+        steps:
+          - title: "Compute the derivatives of $y(x) = x^r$"
+            prompt: "What are $y'(x)$ and $y''(x)$?"
+            content: |
+              $$y'(x) = r x^{r-1}, \qquad y''(x) = r(r-1) x^{r-2}$$
+          - title: "Substitute into the ODE and factor out $x^{r-2}$"
+            prompt: "Notice that $\\frac{y'}{x}$ and $\\frac{y}{x^2}$ both produce $x^{r-2}$."
+            content: |
+              $$r(r-1)x^{r-2} + 3r x^{r-2} - 15 x^{r-2} = 0$$
+              $$x^{r-2}\bigl(r(r-1) + 3r - 15\bigr) = 0$$
+            note: "Because $x > 0$, we have $x^{r-2} > 0$, so we can safely divide both sides by $x^{r-2}$."
+          - title: "Solve the algebraic equation for $r$"
+            content: |
+              $$r^2 - r + 3r - 15 = r^2 + 2r - 15 = (r - 3)(r + 5) = 0$$
+              This yields two distinct exponents: $r_1 = 3$ and $r_2 = -5$.
+        conclusion: |
+          Since the ODE is linear and homogeneous of order 2, the general solution is the linear combination of the two independent power solutions:
+          $$y(x) = C_1 x^3 + C_2 x^{-5}, \qquad C_1, C_2 \in \mathbb{R}.$$
+
+      - id: qz-order-vs-power
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 2
+        related_block_id: th-ode-definitions
+        title: "Order vs. Power of a Derivative"
+        question: |
+          What is the **order** of the differential equation $(y')^4 + x^3 y'' - y^5 = \cos(x)$?
+        options:
+          - "2"
+          - "4"
+          - "5"
+          - "3"
+        correct_answer: "2"
+        explanation: |
+          The **order** of an ODE is the highest *derivative* present, regardless of exponents on $y$, $y'$, or $x$.
+          Here the derivatives appearing are $y'$ (1st) and $y''$ (2nd), so the order is **2**.
+          * **4** confuses the power $(y')^4$ with a 4th derivative $y^{(4)}$.
+          * **5** is the power of $y^5$, not a derivative order.
+          * **3** is the power of the independent variable $x^3$.
+        hints:
+          - "Recall the definition of the order of an ODE: does it depend on exponents like $y^5$ or $(y')^4$?"
+          - "List every derivative of $y$ that appears ($y'$, $y''$, etc.) and take the highest differentiation count."
+
+  - id: sec-separable-odes
+    title: "2. Separable First-Order ODEs & Singular Solutions"
+    blocks:
+      - id: th-separable-method
+        block_type: markdown
+        title: "Separating Variables: $h(y)y' = g(x)$"
+        content: |
+          A first-order ODE for $y(x)$ is **separated** (*à variables séparées*) if it is written as:
+
+          $$h(y(x))\, y'(x) = g(x)$$
+
+          It is **separable** (*à variables séparables*) if algebraic manipulation (factoring, multiplying, dividing) can put it in that form — i.e., **all $y$-expressions on one side with $y'$ (or $dy$), and all $x$-expressions on the other side (with $dx$)**.
+
+          ### The 4-Step Recipe
+          1. **Check for constant (singular) solutions first!** Whenever you divide by a factor $f(y)$ to separate variables, ask: *does $f(y) = 0$ give a constant function $y(x) \equiv y_c$ that solves the original ODE?*
+             * Example: in $y' = e^x \sqrt{1 + y}$, dividing by $\sqrt{1 + y}$ assumes $y \neq -1$. Checking $y(x) \equiv -1$ gives $y' = 0$ and $e^x\sqrt{0} = 0$, so **$y(x) = -1$ is a valid singular solution** that may not be captured by the general formula!
+          2. **Separate the variables:**
+             $$h(y)\, y'(x) = g(x) \quad \Longleftrightarrow \quad h(y)\, dy = g(x)\, dx$$
+          3. **Integrate both sides:**
+             $$\int h(y)\, dy = \int g(x)\, dx \quad \Longrightarrow \quad H(y) = G(x) + C, \quad C \in \mathbb{R}$$
+             *(You only need **one** integration constant $C$, because $C_2 - C_1$ is still a single arbitrary constant!)*
+          4. **Isolate $y(x)$ explicitly** (when possible) and record the domain / singular solutions:
+             $$y(x) = H^{-1}\bigl(G(x) + C\bigr)$$
+
+          > [!WARNING]
+          > **When is an ODE NOT separable?**
+          > If $y'$ equals a **sum** of mixed terms that cannot be factored into $p(x)q(y)$ — for example $y' = x + y$ or $y' = xy + 1$ — you **cannot** separate variables by subtracting $y$ because $y'$ must *multiply* $h(y)$, not add to it!
+
+      - id: diag-separable-workflow
+        block_type: kroki
+        diagram_type: mermaid
+        title: "Decision & Execution Pipeline for Separable ODEs"
+        source: |
+          flowchart LR
+            Start["Given 1st-order ODE<br/>F(x, y, y') = 0"] --> Factor{"Can it be factored as<br/>h(y)·y' = g(x)?"}
+            Factor -->|"No (e.g. y' = x + y)"| Other["Not separable<br/>Use linear / substitution method"]
+            Factor -->|"Yes"| Sing["1. Check zeros of divisor:<br/>Are constant y = c solutions?"]
+            Sing --> Int["2. Integrate both sides:<br/>∫ h(y) dy = ∫ g(x) dx"]
+            Int --> IC{"Initial condition<br/>y(x₀) = y₀ given?"}
+            IC -->|"No (General sol.)"| SolveC["3. Isolate y(x) with C ∈ ℝ<br/>+ list singular solutions"]
+            IC -->|"Yes (Cauchy problem)"| DefInt["3. Use definite integral from x₀ to s<br/>(or solve C & pick right sign/branch)"]
+        caption: "Always check for constant solutions lost during division, and choose the definite-integral shortcut when an initial condition is given."
+
+      - id: deriv-separable-singular
+        block_type: derivation
+        title: "Worked Example: Separable ODE with a Singular Solution (Ex. 2.5b Style)"
+        problem: |
+          Find all solutions of the ODE $y' = e^x \sqrt{1 + y}$.
+        steps:
+          - title: "Identify potential constant (singular) solutions"
+            prompt: "What value of $y$ makes the factor $\\sqrt{1 + y}$ equal to zero?"
+            content: |
+              If $y(x) \equiv -1$, then $y'(x) = 0$ and $e^x \sqrt{1 + (-1)} = 0$.
+              Therefore $y(x) = -1$ is a valid constant solution.
+          - title: "Separate variables assuming $y > -1$"
+            content: |
+              $$\frac{y'}{\sqrt{1 + y}} = e^x \quad \Longleftrightarrow \quad (1 + y)^{-1/2}\, dy = e^x\, dx$$
+          - title: "Integrate both sides"
+            prompt: "What is an antiderivative of $(1 + y)^{-1/2}$?"
+            content: |
+              $$2\sqrt{1 + y} = e^x + C, \qquad C \in \mathbb{R}$$
+            note: "Remember that $\\sqrt{1 + y} \\ge 0$, so this relation only holds on the interval where $e^x + C \\ge 0$."
+          - title: "Solve explicitly for $y(x)$"
+            content: |
+              $$\sqrt{1 + y} = \frac{e^x + C}{2} \implies 1 + y = \frac{(e^x + C)^2}{4} \implies y(x) = -1 + \frac{(e^x + C)^2}{4}$$
+        conclusion: |
+          The solutions are $y(x) = -1 + \frac{(e^x + C)^2}{4}$ (for $e^x + C \ge 0$, $C \in \mathbb{R}$) together with the constant solution $y(x) = -1$.
+
+      - id: fc-separable-trap
+        block_type: flashcard
+        title: "The Exponential Constant Absorption Trick"
+        front: |
+          When integrating $\int \frac{y'}{y+7}\, dx = \int \frac{1}{x+2}\, dx$ gives $\ln|y + 7| = \ln|x + 2| + C_0$, why can we drop the absolute values and write $y + 7 = C(x + 2)$ with $C \in \mathbb{R}$?
+        back: |
+          Taking the exponential of both sides yields:
+          $$|y + 7| = e^{C_0} |x + 2| \implies y + 7 = \pm e^{C_0} (x + 2).$$
+          Since $e^{C_0}$ covers all strictly positive reals $(0, +\infty)$, $\pm e^{C_0}$ covers all non-zero reals $\mathbb{R} \setminus \{0\}$.
+          Finally, checking the singular solution $y(x) \equiv -7$ corresponds to setting $C = 0$!
+          So letting $C \in \mathbb{R}$ (positive, negative, or zero) cleanly unifies **both** branches and the singular solution in one formula:
+          $$y(x) = -7 + C(x + 2), \quad C \in \mathbb{R}.$$
+        hint: "Think about what values $\\pm e^{C_0}$ takes, and what $C = 0$ represents."
+        tags:
+          - separable-ode
+          - logarithms
+          - singular-solutions
+
+  - id: sec-cauchy-problems
+    title: "3. Cauchy Problems (IVPs) & The Definite-Integral Shortcut"
+    blocks:
+      - id: th-cauchy-definite-integral
+        block_type: markdown
+        title: "Solving Separable IVPs Cleanly Without Losing Signs"
+        content: |
+          Given a Cauchy problem:
+          $$\begin{cases} h(y(x))\, y'(x) = g(x) \\ y(x_0) = y_0 \end{cases}$$
+
+          In HEIG-VD MAT3, a very clean and error-resistant method is to **integrate both sides as definite integrals from $x_0$ to a dummy variable $s$** (then rename $s \to x$ at the end):
+
+          $$\int_{x_0}^{s} h(y(x))\, y'(x)\, dx = \int_{x_0}^{s} g(x)\, dx \quad \Longleftrightarrow \quad \Bigl[H(y(x))\Bigr]_{x_0}^{s} = \Bigl[G(x)\Bigr]_{x_0}^{s}$$
+
+          $$H(y(s)) - H(y_0) = G(s) - G(x_0)$$
+
+          ### Why This Beats Arbitrary Constants on Exams
+          1. **Automatic initial condition:** $y(x_0) = y_0$ is baked right in — no hunting for $C$ and forgetting to substitute it back.
+          2. **Sign of absolute values:** Near $x_0$, $y(x)$ has the **same sign as $y_0$** (by continuity). For example, if $y(1) = 10 > 0$, then $y(x) > 0$ near $x = 1$, so $\ln|y| = \ln(y)$ without ambiguity.
+          3. **Correct square-root branch:** If $y(x_0) > 0$, pick $+\sqrt{\cdots}$; if $y(x_0) < 0$, pick $-\sqrt{\cdots}$!
+          4. **Reciprocal sign trap:** Watch out for $\int \frac{dy}{y^2} = -\frac{1}{y}$! A missing minus sign flips the entire answer.
+
+      - id: deriv-cauchy-reciprocal
+        block_type: derivation
+        title: "Worked Example: Separable Cauchy Problem with $1/y^2$ (Ex. 2.6b Style)"
+        problem: |
+          Solve the Cauchy problem $x^2 y'(x) = y(x)^2$ for $x \ge 1$ with $y(1) = -1$.
+        steps:
+          - title: "Separate variables near the initial condition"
+            prompt: "Since $y(1) = -1 \\neq 0$, can we divide by $y(x)^2$?"
+            content: |
+              By continuity, $y(x) \neq 0$ in a neighborhood of $x = 1$, and $x \ge 1 > 0$, so:
+              $$\frac{y'(x)}{y(x)^2} = \frac{1}{x^2}$$
+          - title: "Integrate both sides from $1$ to $s$"
+            prompt: "Carefully compute the antiderivative of $u^{-2}$."
+            content: |
+              $$\int_1^s \frac{y'(x)}{y(x)^2}\, dx = \int_1^s \frac{1}{x^2}\, dx \implies \left[-\frac{1}{y(x)}\right]_1^s = \left[-\frac{1}{x}\right]_1^s$$
+            note: "Both sides have a minus sign! Evaluating at the bounds gives $(-1/y(s)) - (-1/y(1))$."
+          - title: "Apply $y(1) = -1$ and solve for $y(s)$"
+            content: |
+              $$-\frac{1}{y(s)} + \frac{1}{-1} = -\frac{1}{s} + \frac{1}{1} \implies -\frac{1}{y(s)} - 1 = 1 - \frac{1}{s}$$
+              $$-\frac{1}{y(s)} = 2 - \frac{1}{s} = \frac{2s - 1}{s} \implies y(s) = \frac{s}{1 - 2s}$$
+        conclusion: |
+          Renaming $s \to x$:
+          $$y(x) = \frac{x}{1 - 2x}, \qquad x \ge 1.$$
+          **Sanity check:** $y(1) = \frac{1}{1 - 2} = -1$ ✓ and $y'(x) = \frac{(1-2x) - x(-2)}{(1-2x)^2} = \frac{1}{(1-2x)^2} = \frac{y^2}{x^2}$ ✓!
+
+      - id: deriv-cauchy-trig
+        block_type: derivation
+        title: "Worked Example: Trigonometric Separable IVP"
+        problem: |
+          Solve the Cauchy problem $\cos(u(t))\, u'(t) = 3t^2 \sin^2(u(t))$ with $u(0) = \frac{\pi}{2}$.
+        steps:
+          - title: "Separate variables"
+            prompt: "Move all $u$-terms to the left and $t$-terms to the right."
+            content: |
+              Since $\sin(u(0)) = \sin(\pi/2) = 1 \neq 0$, divide by $\sin^2(u(t))$:
+              $$\frac{\cos(u(t))}{\sin^2(u(t))}\, u'(t) = 3t^2$$
+          - title: "Integrate from $0$ to $s$"
+            prompt: "Recognize the left-hand side as $\\frac{d}{du}(-\\frac{1}{\\sin u})$ via $w = \\sin u$."
+            content: |
+              With $w = \sin(u)$, $dw = \cos(u)\,du$, so $\int \frac{\cos u}{\sin^2 u}\, du = \int w^{-2}\, dw = -\frac{1}{\sin(u)}$:
+              $$\left[-\frac{1}{\sin(u(t))}\right]_0^s = \Bigl[t^3\Bigr]_0^s$$
+          - title: "Evaluate bounds and isolate $u(s)$"
+            content: |
+              $$-\frac{1}{\sin(u(s))} + \frac{1}{\sin(\pi/2)} = s^3 - 0 \implies -\frac{1}{\sin(u(s))} + 1 = s^3$$
+              $$\frac{1}{\sin(u(s))} = 1 - s^3 \implies \sin(u(s)) = \frac{1}{1 - s^3}$$
+              Wait: check the sign! For $s = 0$, $\sin(u(0)) = 1$. For small $s < 0$, $1 - s^3 > 1$ so $\frac{1}{1 - s^3} \in (0, 1]$, giving a well-defined solution $u(t) = \arcsin\!\left(\frac{1}{1 - t^3}\right)$ for $t \le 0$.
+        conclusion: |
+          Always check the domain where $|\sin(u(t))| \le 1$ (or $|\cos(u(t))| \le 1$) and verify $u(0) = \frac{\pi}{2}$: $\arcsin(1) = \frac{\pi}{2}$ ✓.
+
+  - id: sec-modeling-and-substitutions
+    title: "4. Classic Models & Change-of-Variable Reductions"
+    blocks:
+      - id: th-classic-models
+        block_type: markdown
+        title: "Four Signature Models from Chapter 2"
+        content: |
+          Separable ODEs power four canonical models you must know cold:
+
+          | Model | ODE | Key Mathematical Technique | Long-Term / Special Behavior |
+          | :--- | :--- | :--- | :--- |
+          | **Radioactive Decay** (Ex. 2.7) | $m'(t) = -k\, m(t)$ | Direct $\ln$ separation: $m(t) = m_0 e^{-kt}$ | Half-life $T_{1/2}$: $m(T_{1/2}) = \frac{m_0}{2} \implies k = \frac{\ln 2}{T_{1/2}}$, so $m(t) = m_0 \cdot 2^{-t/T_{1/2}}$ |
+          | **Verhulst Logistic** (Ex. 2.8) | $P'(t) = a P\left(1 - \frac{P}{K}\right)$ | **Partial fractions:** $\frac{1}{P(1 - P/K)} = \frac{1}{P} + \frac{1/K}{1 - P/K}$ | S-shaped curve: $\lim_{t \to \infty} P(t) = K$ (carrying capacity) for any $P_0 > 0$ |
+          | **Torricelli / Sand Drag** (Ex. 2.33, 2.35) | $h'(t) = -c \sqrt{h(t)}$ | Power integration: $2\sqrt{h(t)} = 2\sqrt{h_0} - ct$ | **Finite-time extinction:** reaches $h(\tau) = 0$ at $\tau = \frac{2\sqrt{h_0}}{c}$, then stays at $0$! |
+          | **Gompertz Growth** (Ex. 2.36) | $P'(t) = a P \ln\!\left(\frac{K}{P}\right)$ | **Substitution** $R(t) = \ln(K/P(t)) \implies R'(t) = -P'/P = -a R(t)$ | Linear ODE in $R$! Solving gives $P(t) = K \left(\frac{P_0}{K}\right)^{e^{-at}} \to K$ as $t \to \infty$ |
+
+          ### Crucial Insight on Substitutions (Gompertz Pattern)
+          When a problem gives you a change of variable $R(t) = \Phi(P(t))$:
+          1. Differentiate $R(t)$ using the **chain rule**: $R'(t) = \Phi'(P(t)) \cdot P'(t)$.
+          2. Substitute the original ODE for $P'(t)$ into $R'(t)$ and express every remaining $P$ in terms of $R$.
+          3. Convert the initial condition $P(0) = P_0$ into $R(0) = \Phi(P_0)$!
+          4. Solve the simpler ODE for $R(t)$, then invert $\Phi$ to recover $P(t)$.
+
+      - id: plot-decay-vs-logistic
+        block_type: function_plot
+        title: "Logistic Growth vs. Finite-Time Torricelli Draining"
+        x_min: 0
+        x_max: 6
+        x_label: "t"
+        y_label: "P(t) or h(t)"
+        functions:
+          - expression: "10 / (1 + 9*exp(-x))"
+            label: "Logistic P(t) -> K=10 (P0=1, a=1)"
+            color: "#4f46e5"
+          - expression: "10"
+            label: "Carrying capacity K=10"
+            color: "#94a3b8"
+          - expression: "(3 - 0.5*x)^2"
+            label: "Torricelli h(t) = (3 - 0.5t)^2 (hits 0 at t=6)"
+            color: "#e11d48"
+
+      - id: sim-half-life
+        block_type: simulation
+        title: "Interactive Half-Life Decay Explorer"
+        description: "Sweep elapsed time t (in multiples of half-life) and initial mass m0 to observe exponential radioactive decay m(t) = m0 * 2^(-t / T_half)."
+        formula: "m(t) = m_0 \\cdot 2^{-t / T_{1/2}}"
+        variables:
+          - id: m0
+            name: "Initial Mass m₀ (g)"
+            min: 10
+            max: 200
+            step: 10
+            default: 100
+          - id: half_lives
+            name: "Elapsed Half-Lives (t / T½)"
+            min: 0
+            max: 6
+            step: 0.25
+            default: 2
+        compute_expression: "Number((m0 * Math.pow(2, -half_lives)).toFixed(2))"
+        chart_type: line
+        output_label: "Remaining Mass m(t) (g)"
+
+      - id: ref-verhulst-partial-fractions
+        block_type: reflection_rubric
+        title: "Synthesis: Solving the Verhulst Logistic Equation"
+        answer_mode: text
+        prompt: |
+          Outline the exact steps to solve the Verhulst logistic Cauchy problem
+          $$\frac{dP}{dt} = a P \left(1 - \frac{P}{K}\right), \qquad P(0) = P_0 \in (0, K)$$
+          and explain why $\lim_{t \to +\infty} P(t) = K$ regardless of $P_0 \in (0, K)$.
+        self_check_criteria:
+          - "Separated variables as $\\frac{P'}{P(1 - P/K)} = a$ (noting $0 < P < K$ so no division by zero)."
+          - "Decomposed $\\frac{1}{P(1 - P/K)} = \\frac{1}{P} + \\frac{1/K}{1 - P/K}$ via partial fractions."
+          - "Integrated to obtain $\\ln\\left(\\frac{P}{1 - P/K}\\right) = at + C$ (or definite integral from $0$ to $t$)."
+          - "Solved explicitly for $P(t) = \\frac{K P_0}{P_0 + (K - P_0)e^{-at}}$ (or equivalent form)."
+          - "Took $t \\to +\\infty$: since $a > 0$, $e^{-at} \\to 0$, leaving $P(t) \\to \\frac{K P_0}{P_0} = K$."
+        model_answer: |
+          1. **Separate variables:** For $0 < P < K$,
+             $$\frac{1}{P(1 - P/K)}\, dP = a\, dt.$$
+          2. **Partial fractions:** Notice $\frac{1}{P} + \frac{1/K}{1 - P/K} = \frac{(1 - P/K) + P/K}{P(1 - P/K)} = \frac{1}{P(1 - P/K)}$.
+          3. **Integrate from $0$ to $t$:**
+             $$\left[\ln(P) - \ln\!\left(1 - \frac{P}{K}\right)\right]_{P_0}^{P(t)} = at \implies \ln\!\left(\frac{P(t)}{K - P(t)}\right) - \ln\!\left(\frac{P_0}{K - P_0}\right) = at.$$
+          4. **Exponentiate and isolate $P(t)$:**
+             $$\frac{P(t)}{K - P(t)} = \frac{P_0}{K - P_0} e^{at} \implies P(t) = \frac{K P_0 e^{at}}{(K - P_0) + P_0 e^{at}} = \frac{K P_0}{P_0 + (K - P_0)e^{-at}}.$$
+          5. **Long-term limit:** Because $a > 0$, $\lim_{t \to +\infty} e^{-at} = 0$, so
+             $$\lim_{t \to +\infty} P(t) = \frac{K P_0}{P_0 + 0} = K.$$
+
+  - id: sec-retrieval-check
+    title: "5. Knowledge Retrieval & Diagnostic Check"
+    blocks:
+      - id: qz-verify-solution
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 2
+        related_block_id: th-ode-definitions
+        title: "Verifying a Candidate Solution"
+        question: |
+          For which constant $k$ is $y(x) = 3 + e^{-2x^2}$ a solution of the ODE $y' + 4xy = k x$?
+        options:
+          - "$k = 12$"
+          - "$k = 3$"
+          - "$k = 4$"
+          - "$k = -12$"
+        correct_answer: "$k = 12$"
+        explanation: |
+          Compute $y'(x) = -4x e^{-2x^2}$. Substitute into the LHS:
+          $$y' + 4xy = -4x e^{-2x^2} + 4x(3 + e^{-2x^2}) = -4x e^{-2x^2} + 12x + 4x e^{-2x^2} = 12x.$$
+          Comparing with $k x$ gives $k = 12$.
+          * $k = 3$ forgets to multiply $3$ by the coefficient $4x$.
+          * $k = 4$ drops the constant $3$.
+          * $k = -12$ makes a sign error when substituting $4xy$.
+        hints:
+          - "Differentiate $y(x) = 3 + e^{-2x^2}$ using the chain rule."
+          - "Plug both $y'$ and $y$ into $y' + 4xy$ and watch the exponential terms cancel."
+
+      - id: qz-separable-recognize
+        block_type: quiz_question
+        question_type: multi_select
+        difficulty: 3
+        related_block_id: th-separable-method
+        title: "Identifying Separable First-Order ODEs"
+        question: |
+          Which of the following first-order ODEs in $y(x)$ are **separable**?
+        options:
+          - "$y' = e^{x + y}$"
+          - "$y' = x + y$"
+          - "$(x^2 + 1) y' = x y^2$"
+          - "$y' = xy + x + y + 1$"
+        correct_answer:
+          - "$y' = e^{x + y}$"
+          - "$(x^2 + 1) y' = x y^2$"
+          - "$y' = xy + x + y + 1$"
+        explanation: |
+          * **$y' = e^{x+y} = e^x e^y$:** Separable! $e^{-y} y' = e^x$.
+          * **$(x^2 + 1)y' = x y^2$:** Separable! $\frac{y'}{y^2} = \frac{x}{x^2+1}$.
+          * **$y' = xy + x + y + 1 = (x + 1)(y + 1)$:** Separable by factoring! $\frac{y'}{y+1} = x + 1$.
+          * **$y' = x + y$:** NOT separable — $x + y$ cannot be factored into $p(x)q(y)$ (this is a non-homogeneous linear ODE, covered in Guide 3).
+        hints:
+          - "Test whether the RHS can be factored into a product $p(x) \\cdot q(y)$."
+          - "Remember the exponent rule $e^{x+y} = e^x e^y$, and try factoring $xy + x + y + 1$ by grouping."
+
+      - id: qz-cauchy-value
+        block_type: quiz_question
+        question_type: math_expression
+        difficulty: 3
+        related_block_id: th-cauchy-definite-integral
+        title: "Evaluate a Separable Cauchy Problem Solution"
+        question: |
+          Let $y(x)$ be the solution of the Cauchy problem
+          $$\begin{cases} (1 + x^2) y'(x) - x y(x) = 0 \\ y(\sqrt{3}) = 2 \end{cases}$$
+          Compute the exact value of $y(\sqrt{15})$.
+        correct_answer: "4"
+        math_tolerance: 0.000001
+        explanation: |
+          Separate variables: $\frac{y'}{y} = \frac{x}{1 + x^2}$.
+          Integrate both sides:
+          $$\ln|y| = \frac{1}{2}\ln(1 + x^2) + C_0 = \ln\sqrt{1 + x^2} + C_0 \implies y(x) = C\sqrt{1 + x^2}.$$
+          Apply $y(\sqrt{3}) = 2$: $2 = C\sqrt{1 + 3} = 2C \implies C = 1$, so $y(x) = \sqrt{1 + x^2}$.
+          At $x = \sqrt{15}$: $y(\sqrt{15}) = \sqrt{1 + 15} = \sqrt{16} = 4$.
+        hints:
+          - "Separate as $\\frac{y'}{y} = \\frac{x}{1 + x^2}$ and notice that the numerator $x$ is half the derivative of $1 + x^2$."
+          - "After finding $y(x) = C\\sqrt{1 + x^2}$, determine $C$ from $y(\\sqrt{3}) = 2$, then evaluate at $x = \\sqrt{15}$."
+
+      - id: qz-sqrt-branch-cauchy
+        block_type: quiz_question
+        question_type: math_expression
+        difficulty: 4
+        related_block_id: th-cauchy-definite-integral
+        title: "Square-Root Separable IVP: Evaluate $y(2)$"
+        question: |
+          Let $y(x)$ be the solution of
+          $$\begin{cases} y'(x) = 3x^2 \sqrt{2y(x) + 1}, & x \ge 1 \\ y(1) = 0 \end{cases}$$
+          Compute the exact value of $y(2)$.
+        correct_answer: "31.5"
+        math_tolerance: 0.000001
+        explanation: |
+          Separate variables: $\frac{y'}{\sqrt{2y + 1}} = 3x^2$.
+          Integrate from $1$ to $s$ (noting $\frac{d}{dy}\sqrt{2y+1} = \frac{1}{\sqrt{2y+1}}$!):
+          $$\Bigl[\sqrt{2y(x) + 1}\Bigr]_1^s = \Bigl[x^3\Bigr]_1^s \implies \sqrt{2y(s) + 1} - \sqrt{1} = s^3 - 1.$$
+          The $-1$ cancels on both sides, leaving $\sqrt{2y(x) + 1} = x^3$.
+          Square both sides: $2y(x) + 1 = x^6 \implies y(x) = \frac{x^6 - 1}{2}$.
+          At $x = 2$: $y(2) = \frac{2^6 - 1}{2} = \frac{63}{2} = 31.5$.
+        hints:
+          - "Check the derivative of $\\sqrt{2y + 1}$ with respect to $y$: the factor of $2$ from the chain rule cancels the $\\frac{1}{2}$!"
+          - "Integrate $\\int_1^s \\frac{y'(x)}{\\sqrt{2y(x)+1}}\\,dx = \\int_1^s 3x^2\\,dx$, simplify $\\sqrt{2y(s)+1}$, then square."
+
+      - id: qz-torricelli-time
+        block_type: quiz_question
+        question_type: math_expression
+        difficulty: 3
+        related_block_id: th-classic-models
+        title: "Finite-Time Stopping (Square-Root Deceleration)"
+        question: |
+          A particle's speed $v(t) \ge 0$ satisfies $v'(t) = -10\sqrt{v(t)}$ with $v(0) = 100\text{ m/s}$.
+          After how many seconds $t^*$ does the particle come to a complete stop ($v(t^*) = 0$)?
+        correct_answer: "2"
+        math_tolerance: 0.000001
+        explanation: |
+          Separate and integrate from $0$ to $t$:
+          $$\int_0^t \frac{v'(\tau)}{\sqrt{v(\tau)}}\, d\tau = \int_0^t (-10)\, d\tau \implies 2\sqrt{v(t)} - 2\sqrt{100} = -10t.$$
+          Thus $2\sqrt{v(t)} = 20 - 10t \implies \sqrt{v(t)} = 10 - 5t$.
+          Setting $v(t^*) = 0$ gives $10 - 5t^* = 0 \implies t^* = 2\text{ s}$.
+        hints:
+          - "Separate as $v^{-1/2} v' = -10$ and integrate from $0$ to $t$."
+          - "Don't forget the factor of $2$ in $\\int v^{-1/2}\\,dv = 2\\sqrt{v}$!"
+
+      - id: qz-gompertz-substitution
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 4
+        related_block_id: th-classic-models
+        title: "Change-of-Variable Reduction (Gompertz Pattern)"
+        question: |
+          Consider the nonlinear ODE $P'(t) = 2 P(t) \ln\!\left(\frac{K}{P(t)}\right)$ with $0 < P(t) < K$.
+          Under the substitution $R(t) = \ln\!\left(\frac{K}{P(t)}\right)$, which ODE does $R(t)$ satisfy?
+        options:
+          - "$R'(t) = -2 R(t)$"
+          - "$R'(t) = 2 R(t)$"
+          - "$R'(t) = -2 P(t) R(t)$"
+          - "$R'(t) = -\\frac{2}{R(t)}$"
+        correct_answer: "$R'(t) = -2 R(t)$"
+        explanation: |
+          Write $R(t) = \ln(K) - \ln(P(t))$. Differentiating with respect to $t$:
+          $$R'(t) = 0 - \frac{P'(t)}{P(t)}.$$
+          Substitute $P'(t) = 2 P(t) \ln(K/P(t)) = 2 P(t) R(t)$:
+          $$R'(t) = -\frac{2 P(t) R(t)}{P(t)} = -2 R(t).$$
+          * $R'(t) = 2R(t)$ misses the minus sign from differentiating $-\ln(P(t))$.
+          * $R'(t) = -2 P(t) R(t)$ forgets the $\frac{1}{P(t)}$ factor from $(\ln P)' = P'/P$.
+          * $R'(t) = -2/R(t)$ inverts $R(t)$ by mistake.
+        hints:
+          - "Rewrite $R(t) = \\ln(K) - \\ln(P(t))$ before differentiating."
+          - "Compute $R'(t) = -P'(t)/P(t)$ and replace $P'(t)$ using the given ODE."

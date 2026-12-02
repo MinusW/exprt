@@ -1,0 +1,427 @@
+id: mat3-edo-3-non-homogeneous-prototypes
+title: "MAT3 EDO (3/4): Non-Homogeneous Linear ODEs & Method of Prototypes"
+description: "Master non-homogeneous linear constant-coefficient ODEs: the structure y = y_h + y_p, superposition, critical values and resonance-shifted prototypes, undetermined coefficients, non-homogeneous Cauchy problems, amplitude-phase conversion, and the non-homogeneous inverse problem."
+category: Mathematics
+track: "MAT3 - Mathématiques 3 (HEIG-VD)"
+track_order: 4
+estimated_minutes: 65
+tags:
+  - math
+  - differential-equations
+  - non-homogeneous-ode
+  - undetermined-coefficients
+  - resonance
+  - mat3
+prerequisites:
+  - mat3-edo-2-classification-and-homogeneous-linear
+sources:
+  - title: "MAT3 Exercices — Chapitre 2: Équations différentielles"
+    url_or_path: "sources/MAT3-TE3/MAT3-2627-Exercices-EDO.pdf"
+    notes: "Section 2.2.2 Non-Homogeneous Linear Constant-Coefficient ODEs (Ex. 2.16–2.22) and recap exercises (Ex. 2.28b, 2.29, 2.32, 2.34)"
+
+sections:
+  - id: sec-structure-and-superposition
+    title: "1. Solution Structure $y = y_h + y_p$ & The Superposition Principle"
+    blocks:
+      - id: th-nonhom-structure
+        block_type: markdown
+        title: "Why Every Solution Splits into Homogeneous + Particular"
+        content: |
+          Consider a linear constant-coefficient ODE written in operator form $L[y] = b(x)$, where
+          $$L[y] = a_n y^{(n)} + \dots + a_1 y' + a_0 y.$$
+
+          Because $L$ is a **linear operator** ($L[c_1 u + c_2 v] = c_1 L[u] + c_2 L[v]$), two fundamental theorems govern every non-homogeneous problem:
+
+          1. **General Solution Theorem:** If $y_h(x)$ is the general solution of the associated **homogeneous** ODE $L[y] = 0$, and $y_p(x)$ is **any single particular solution** of $L[y] = b(x)$, then the general solution of $L[y] = b(x)$ is:
+             $$y(x) = y_h(x) + y_p(x)$$
+             *Why?* Check: $L[y_h + y_p] = L[y_h] + L[y_p] = 0 + b(x) = b(x)$! And any two solutions $y_1, y_2$ differ by $y_1 - y_2$, which satisfies $L[y_1 - y_2] = b - b = 0$, so $y_1 - y_2$ belongs to $y_h$.
+
+          2. **Superposition Principle (*Principe de superposition*):** If the right-hand side is a sum $b(x) = b_1(x) + b_2(x)$, then you can find a particular solution $y_{p,1}$ for $L[y] = b_1(x)$ and $y_{p,2}$ for $L[y] = b_2(x)$ **separately**, and simply add them:
+             $$y_p(x) = y_{p,1}(x) + y_{p,2}(x)$$
+
+          > [!TIP]
+          > **Always expand $b(x)$ into a sum of elementary terms BEFORE choosing a prototype!**
+          > * $e^x(x + e^x) = x e^x + e^{2x}$ $\longrightarrow$ **two** separate terms with critical values $\mu_1 = 1$ and $\mu_2 = 2$!
+          > * $\frac{e^x + e^{-x}}{2}$ (or $\cosh x$) $= \frac{1}{2}e^x + \frac{1}{2}e^{-x}$ $\longrightarrow$ **two** separate terms with $\mu_1 = 1$ and $\mu_2 = -1$!
+          > * $10 + e^{-x}$ $\longrightarrow$ **two** separate terms with $\mu_1 = 0$ and $\mu_2 = -1$!
+
+  - id: sec-critical-value-prototypes
+    title: "2. The Critical Value $\\mu = \\alpha + j\\beta$ & Prototype Selection"
+    blocks:
+      - id: th-prototype-algorithm
+        block_type: markdown
+        title: "The Foolproof 3-Step Prototype Algorithm (Ex. 2.18)"
+        content: |
+          For any elementary right-hand side of the form
+          $$b(x) = P_k(x) e^{\alpha x} \cos(\beta x) + Q_m(x) e^{\alpha x} \sin(\beta x)$$
+          (where $P_k, Q_m$ are polynomials and $d = \max(\deg P_k, \deg Q_m)$ is the **highest** polynomial degree):
+
+          ### Step 1: Compute the Characteristic Roots of $L[y] = 0$
+          Never guess a prototype before factoring $P(\lambda) = a_n \lambda^n + \dots + a_0$!
+
+          ### Step 2: Read Off the Critical Value (*valeur critique*) $\mu$
+          $$\mu = \alpha + j\beta$$
+          * Pure polynomial $P_d(x)$ (e.g. $4 - x^2$): $\alpha = 0, \beta = 0 \implies \mu = 0$.
+          * Exponential $\times$ polynomial $P_d(x) e^{\alpha x}$: $\beta = 0 \implies \mu = \alpha$.
+          * Pure trig $P_d(x)\cos(\beta x)$ or $Q_d(x)\sin(\beta x)$: $\alpha = 0 \implies \mu = j\beta$.
+          * Damped trig $e^{\alpha x}\bigl(P_k(x)\cos(\beta x) + Q_m(x)\sin(\beta x)\bigr)$: $\mu = \alpha + j\beta$.
+
+          ### Step 3: Check Multiplicity $s$ of $\mu$ in $P(\lambda)$ & Multiply by $x^s$
+          Let $s \in \{0, 1, 2, \dots\}$ be the **multiplicity of $\mu$ as a root of $P(\lambda) = 0$** ($s = 0$ if $\mu$ is NOT a root).
+
+          | Forcing Term $b(x)$ | Critical Value $\mu$ | Prototype $y_p(x)$ (with resonance factor $x^s$) |
+          | :--- | :--- | :--- |
+          | Polynomial of degree $d$ | $\mu = 0$ | $x^s (A_d x^d + \dots + A_1 x + A_0)$ |
+          | $P_d(x) e^{\alpha x}$ | $\mu = \alpha$ | $x^s (A_d x^d + \dots + A_0) e^{\alpha x}$ |
+          | $P_k(x)\cos(\beta x) + Q_m(x)\sin(\beta x)$ | $\mu = j\beta$ | $x^s \bigl[(A_d x^d + \dots + A_0)\cos(\beta x) + (B_d x^d + \dots + B_0)\sin(\beta x)\bigr]$ |
+          | $e^{\alpha x}\bigl(P_k(x)\cos(\beta x) + Q_m(x)\sin(\beta x)\bigr)$ | $\mu = \alpha + j\beta$ | $x^s e^{\alpha x}\bigl[(A_d x^d + \dots + A_0)\cos(\beta x) + (B_d x^d + \dots + B_0)\sin(\beta x)\bigr]$ |
+
+          *(where $d = \max(\deg P_k, \deg Q_m)$ in the last two rows!)*
+
+          ### The 4 Classic Exam Traps to Never Fall For
+          1. **Complete polynomial degree:** Even if $b(x) = x^2 e^{3x}$ has no $x$ or constant term, the prototype MUST include all lower powers: $x^s(Ax^2 + Bx + C)e^{3x}$!
+          2. **Always pair $\cos$ and $\sin$ with the SAME max degree $d$:**
+             * If $b(x) = e^x(2\cos(x) + x\sin(x))$ (Ex. 2.18 #22), $\deg(2) = 0$ and $\deg(x) = 1$, so $d = \max(0, 1) = 1$ for **both**:
+               $$y_p(x) = e^x\bigl((Ax + B)\cos(x) + (Cx + D)\sin(x)\bigr).$$
+          3. **Zero-root resonance ($\mu = 0$):** In $y'' - y' = 3x + 1$ (Ex. 2.18 #10), $P(\lambda) = \lambda(\lambda - 1)$ has root $\lambda = 0$ of multiplicity $s = 1$. Since $3x+1$ has $\mu = 0$, multiply $(Ax + B)$ by $x^1$: $y_p(x) = x(Ax + B) = Ax^2 + Bx$!
+          4. **Higher-order resonance ($s = 2$):** In $y'''' + 2y'' + y = \sin(x)$ (Ex. 2.18 #30), $P(\lambda) = (\lambda^2 + 1)^2$ has roots $\pm j$ of multiplicity $s = 2$. Since $\mu = j$, multiply by $x^2$: $y_p(x) = x^2(A\cos(x) + B\sin(x))$!
+
+      - id: diag-prototype-flow
+        block_type: kroki
+        diagram_type: mermaid
+        title: "Prototype Construction Decision Pipeline"
+        source: |
+          flowchart LR
+            RHS["Expand b(x) into sum<br/>b₁(x) + b₂(x) + ..."] --> Roots["Factor P(λ) of LHS<br/>List all roots & multiplicities"]
+            Roots --> Each["For each term bᵢ(x):<br/>Identify α, β and max degree d"]
+            Each --> Mu["Form critical value<br/>μ = α + jβ"]
+            Mu --> Check{"Is μ a root of P(λ)?"}
+            Check -->|"No (s = 0)"| Base["Base prototype of degree d<br/>(always pair cos & sin if β ≠ 0)"]
+            Check -->|"Yes (multiplicity s ≥ 1)"| Shift["Multiply base prototype by x^s<br/>(Resonance shift!)"]
+            Base --> Sum["Sum all y_{p,i}(x)<br/>using distinct constant names A, B, C..."]
+            Shift --> Sum
+        caption: "Never choose a prototype without first checking the multiplicity s of μ = α + jβ in the characteristic polynomial P(λ)."
+
+      - id: deriv-tricky-prototypes
+        block_type: derivation
+        title: "Worked Example: Superposition + Resonance Prototype (Ex. 2.32 Style)"
+        problem: |
+          Determine the prototype $y_p(x)$ for
+          $$y''(x) - 3y'(x) + 2y(x) = e^x(x + e^x).$$
+        steps:
+          - title: "Find the characteristic roots of the LHS"
+            content: |
+              $$P(\lambda) = \lambda^2 - 3\lambda + 2 = (\lambda - 1)(\lambda - 2) = 0 \implies \lambda_1 = 1,\; \lambda_2 = 2$$
+              Both roots are simple (multiplicity 1).
+          - title: "Expand the RHS into a sum of elementary terms"
+            prompt: "Split $e^x(x + e^x)$ into two separate forcing terms."
+            content: |
+              $$b(x) = \underbrace{x e^x}_{b_1(x)} + \underbrace{e^{2x}}_{b_2(x)}$$
+          - title: "Build the prototype for each term separately"
+            prompt: "Check the critical value $\\mu$ and multiplicity $s$ for $b_1$ and $b_2$."
+            content: |
+              * **For $b_1(x) = x e^x$:** $\mu_1 = 1$ (degree $d = 1$). Since $\lambda = 1$ is a simple root of $P(\lambda)$, $s_1 = 1$:
+                $$y_{p,1}(x) = x(Ax + B)e^x = (Ax^2 + Bx)e^x$$
+              * **For $b_2(x) = e^{2x}$:** $\mu_2 = 2$ (degree $d = 0$). Since $\lambda = 2$ is a simple root of $P(\lambda)$, $s_2 = 1$:
+                $$y_{p,2}(x) = C x e^{2x}$$
+            note: "Use fresh constant letters ($A, B$ then $C$) for every term in the sum!"
+        conclusion: |
+          By superposition:
+          $$y_p(x) = (Ax^2 + Bx)e^x + C x e^{2x}.$$
+
+  - id: sec-computing-yp-and-ivps
+    title: "3. Computing $y_p(x)$, Cauchy Problems & Amplitude-Phase Form"
+    blocks:
+      - id: th-computing-yp-ivp
+        block_type: markdown
+        title: "Solving for Undetermined Coefficients & The Golden Rule of IVPs"
+        content: |
+          Once you have the exact prototype $y_p(x)$:
+          1. **Differentiate** $y_p(x)$ up to the order of the ODE (keep exponentials factored out: $\frac{d}{dx}[f(x)e^{\alpha x}] = (f'(x) + \alpha f(x))e^{\alpha x}$ saves huge algebra!).
+          2. **Substitute** into $L[y_p] = b(x)$ and divide out any common $e^{\alpha x}$ factor.
+          3. **Match coefficients** of linearly independent functions ($1, x, x^2, \dots$ or $\cos(\beta x), \sin(\beta x)$) to obtain a linear system for $A, B, \dots$.
+             * **Self-check:** If your prototype had the right resonance factor $x^s$, the resulting linear system is **guaranteed to have a unique solution**! If you get an impossible equation like $0 = 7$, you forgot a resonance factor $x^s$!
+
+          > [!CAUTION]
+          > **The Golden Rule of Non-Homogeneous Cauchy Problems (Ex. 2.17, 2.22):**
+          > **NEVER** plug the initial conditions $y(x_0) = y_0, y'(x_0) = v_0$ into $y_h(x)$ alone!
+          > Always:
+          > 1. Find $y_h(x)$ (with $C_1, C_2$).
+          > 2. Find $y_p(x)$ (completely determined — zero arbitrary constants).
+          > 3. Form the **full general solution** $y(x) = y_h(x) + y_p(x)$.
+          > 4. **Now** apply $y(x_0) = y_0$ and $y'(x_0) = v_0$ to solve for $C_1, C_2$!
+
+          ### Amplitude-Phase Form of a Sinusoidal Particular Solution (Ex. 2.29)
+          When a sinusoidal forcing produces $y_p(t) = a\sin(\omega t) + b\cos(\omega t)$, you can rewrite it in **amplitude-phase form (*forme amplitude-déphasage*)** using the phasor trick from Guide #1:
+          $$a\sin(\omega t) + b\cos(\omega t) = R\sin(\omega t + \varphi)$$
+          where $z = a + bj = R e^{j\varphi}$, so $R = \sqrt{a^2 + b^2}$ and $\varphi = \operatorname{Arg}(a + bj)$!
+          *(Equivalently, $A\cos(\omega t) + B\sin(\omega t) = R\cos(\omega t - \psi)$ where $A + Bj = R e^{j\psi}$ — always check whether $\sin(\omega t + \varphi)$ or $\cos(\omega t + \varphi)$ is requested, and verify at $t = 0$!)*
+
+      - id: deriv-nonhom-cauchy-resonance
+        block_type: derivation
+        title: "Worked Example: Resonant Non-Homogeneous Cauchy Problem (Ex. 2.22a)"
+        problem: |
+          Solve the Cauchy problem $y''(x) - y'(x) - 2y(x) = 3e^{2x}$ with $y(0) = 0$ and $y'(0) = -2$.
+        steps:
+          - title: "1. Find the homogeneous solution $y_h(x)$"
+            content: |
+              $$P(\lambda) = \lambda^2 - \lambda - 2 = (\lambda - 2)(\lambda + 1) = 0 \implies \lambda_1 = 2,\; \lambda_2 = -1$$
+              $$y_h(x) = C_1 e^{2x} + C_2 e^{-x}$$
+          - title: "2. Choose and compute the particular solution $y_p(x)$"
+            prompt: "What is $\\mu$ for $3e^{2x}$, and is it a root of $P(\\lambda)$?"
+            content: |
+              Critical value $\mu = 2$ is a **simple root** ($s = 1$) of $P(\lambda)$, so:
+              $$y_p(x) = A x e^{2x}$$
+              Differentiate using $(f e^{2x})' = (f' + 2f)e^{2x}$:
+              $$y_p'(x) = A(1 + 2x)e^{2x}, \qquad y_p''(x) = A(4 + 4x)e^{2x}$$
+              Substitute into $y'' - y' - 2y = 3e^{2x}$ and divide by $e^{2x}$:
+              $$A(4 + 4x) - A(1 + 2x) - 2A x = 3 \implies 3A + 0\cdot x = 3 \implies A = 1$$
+              So $y_p(x) = x e^{2x}$.
+            note: "Notice how the $x$-terms ($4Ax - 2Ax - 2Ax = 0$) cancel completely! That cancellation is an automatic sanity check that your algebra is right."
+          - title: "3. Combine $y = y_h + y_p$ and apply initial conditions"
+            prompt: "Differentiate $y(x) = C_1 e^{2x} + C_2 e^{-x} + x e^{2x}$ and evaluate at $x = 0$."
+            content: |
+              $$y(x) = C_1 e^{2x} + C_2 e^{-x} + x e^{2x}$$
+              $$y'(x) = 2C_1 e^{2x} - C_2 e^{-x} + (1 + 2x)e^{2x}$$
+              Plug in $x = 0$:
+              $$\begin{cases} y(0) = C_1 + C_2 = 0 \\ y'(0) = 2C_1 - C_2 + 1 = -2 \end{cases} \implies 3C_1 = -3 \implies C_1 = -1,\; C_2 = 1$$
+        conclusion: |
+          $$y(x) = e^{-x} + (x - 1)e^{2x}.$$
+          Check: $y(0) = 1 - 1 = 0$ ✓, $y'(0) = -1 + (1 - 2) = -2$ ✓.
+
+      - id: plot-resonance-growth
+        block_type: function_plot
+        title: "Non-Resonant vs. Resonant Forcing in $u'' + 9u = \\sin(\\omega t)$"
+        x_min: 0
+        x_max: 12.56637
+        x_tick_mode: pi
+        x_label: "t"
+        y_label: "u(t)"
+        functions:
+          - expression: "0.2*sin(2*x)"
+            label: "Non-resonant (ω=2 ≠ 3): bounded oscillation"
+            color: "#0284c7"
+          - expression: "(7*sin(3*x) - 3*x*cos(3*x))/18"
+            label: "Resonant (ω=3 = ω₀, Ex. 2.22b): growing t·cos(3t)!"
+            color: "#e11d48"
+
+  - id: sec-inverse-nonhom
+    title: "4. The Inverse Problem for Non-Homogeneous ODEs"
+    blocks:
+      - id: th-inverse-nonhom
+        block_type: markdown
+        title: "Reconstructing BOTH Sides of $L[y] = b(x)$ from $y(x)$ (Ex. 2.20, 2.21)"
+        content: |
+          Suppose you are given the **complete general solution** $y(x)$ of a non-homogeneous linear constant-coefficient ODE — for example:
+          $$y(x) = e^{-3x}(C_1 + C_2 x) + \frac{1}{3}\sin(3x), \qquad C_1, C_2 \in \mathbb{R}.$$
+
+          How do you reconstruct the exact ODE $L[y] = b(x)$?
+
+          ### The 3-Step Reverse Engineering Recipe
+          1. **Split $y(x) = y_h(x) + y_p(x)$:**
+             * Expand any factored exponentials first! (e.g. $e^{-t}(t + C_1\cos(2t) + C_2\sin(2t)) = \underbrace{e^{-t}(C_1\cos(2t) + C_2\sin(2t))}_{y_h(t)} + \underbrace{t e^{-t}}_{y_p(t)}$.)
+             * Everything containing $C_1, C_2, \dots$ is $y_h(x)$.
+             * Everything **without** any $C_i$ is $y_p(x)$.
+          2. **Build the LHS operator $L[y]$ from $y_h(x)$:**
+             * Read off the roots & multiplicities from $y_h(x)$ (Guide 2), expand $P(\lambda)$, and convert $\lambda^k \mapsto y^{(k)}$.
+          3. **Compute the RHS $b(x) = L[y_p]$:**
+             * Differentiate $y_p(x)$ and substitute it directly into the LHS $L[y]$ you just built! Whatever pops out IS $b(x)$!
+
+      - id: deriv-inverse-nonhom
+        block_type: derivation
+        title: "Worked Example: Reconstructing a Non-Homogeneous ODE with Resonance"
+        problem: |
+          Propose a linear constant-coefficient ODE whose general solution is
+          $$y(x) = e^{2x}\bigl(C_1 + C_2 x + x^2\bigr) + 3e^x, \qquad C_1, C_2 \in \mathbb{R}.$$
+        steps:
+          - title: "1. Expand and split into $y_h(x)$ and $y_p(x)$"
+            prompt: "Which terms carry arbitrary constants $C_1, C_2$, and which terms form $y_p(x)$?"
+            content: |
+              $$y_h(x) = (C_1 + C_2 x)e^{2x}, \qquad y_p(x) = x^2 e^{2x} + 3e^x$$
+          - title: "2. Reconstruct the LHS operator $L[y]$ from $y_h(x)$"
+            content: |
+              $(C_1 + C_2 x)e^{2x}$ means $\lambda = 2$ is a **double root**:
+              $$P(\lambda) = (\lambda - 2)^2 = \lambda^2 - 4\lambda + 4$$
+              So the LHS operator is:
+              $$L[y] = y'' - 4y' + 4y.$$
+          - title: "3. Compute $b(x) = L[y_p]$ by superposition"
+            prompt: "Compute $L[x^2 e^{2x}]$ and $L[3e^x]$ separately!"
+            content: |
+              * **For $y_{p,1} = x^2 e^{2x}$:**
+                $$y_{p,1}' = (2x + 2x^2)e^{2x}, \qquad y_{p,1}'' = (2 + 8x + 4x^2)e^{2x}$$
+                $$L[y_{p,1}] = \bigl[(2 + 8x + 4x^2) - 4(2x + 2x^2) + 4x^2\bigr]e^{2x} = 2e^{2x}$$
+                *(Notice how $x^2$ and $x$ cancel completely because $\lambda = 2$ is a double root!)*
+              * **For $y_{p,2} = 3e^x$:**
+                $$L[3e^x] = 3 P(1) e^x = 3(1 - 4 + 4)e^x = 3e^x$$
+                *(Shortcut: for any pure exponential $c e^{rx}$, $L[c e^{rx}] = c\, P(r)\, e^{rx}$!)*
+        conclusion: |
+          Adding both parts gives $b(x) = 2e^{2x} + 3e^x$, so the ODE is:
+          $$y''(x) - 4y'(x) + 4y(x) = 2e^{2x} + 3e^x.$$
+
+      - id: fc-operator-exponential-shortcut
+        block_type: flashcard
+        title: "Fast Check: Applying $L$ to $c e^{rx}$"
+        front: |
+          If $L[y] = a_n y^{(n)} + \dots + a_1 y' + a_0 y$ has characteristic polynomial $P(\lambda)$, what is the one-line shortcut for computing $L[c e^{rx}]$?
+        back: |
+          $$L[c e^{rx}] = c\, P(r)\, e^{rx}$$
+          **Why:** Every derivative pulls down a factor of $r$, so $(e^{rx})^{(k)} = r^k e^{rx}$.
+          This makes checking non-resonant exponential particular solutions — and solving inverse problems — nearly instant:
+          * If $L[y] = y'' - 4y' + 3y$ ($P(\lambda) = \lambda^2 - 4\lambda + 3$) and $b(x) = 10 e^{-2x}$, then $P(-2) = 4 + 8 + 3 = 15$, so $y_p(x) = \frac{10}{15}e^{-2x} = \frac{2}{3}e^{-2x}$ in one second!
+        hint: "What happens when you differentiate $e^{rx}$ $k$ times?"
+        tags:
+          - non-homogeneous-ode
+          - shortcuts
+
+  - id: sec-retrieval-check
+    title: "5. Knowledge Retrieval & Diagnostic Check"
+    blocks:
+      - id: qz-prototype-complex-resonance
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 4
+        related_block_id: th-prototype-algorithm
+        title: "Prototype Selection: Complex Resonance with Polynomial Factor"
+        question: |
+          What is the correct prototype $y_p(t)$ for
+          $$u''(t) - 6u'(t) + 13u(t) = 5t e^{3t}\sin(2t)?$$
+        options:
+          - "$t e^{3t}\\bigl((At + B)\\cos(2t) + (Ct + D)\\sin(2t)\\bigr)$"
+          - "$e^{3t}\\bigl((At + B)\\cos(2t) + (Ct + D)\\sin(2t)\\bigr)$"
+          - "$t e^{3t}\\bigl(A t \\cos(2t) + B t \\sin(2t)\\bigr)$"
+          - "$t e^{3t}(At + B)\\sin(2t)$"
+        correct_answer: "$t e^{3t}\\bigl((At + B)\\cos(2t) + (Ct + D)\\sin(2t)\\bigr)$"
+        explanation: |
+          1. Characteristic roots of $\lambda^2 - 6\lambda + 13 = 0$: $\lambda = 3 \pm 2j$ (each of multiplicity 1).
+          2. Critical value of $5t e^{3t}\sin(2t)$: $\mu = 3 + 2j$, which **matches a simple root** ($s = 1$) of $P(\lambda)$!
+          3. Base prototype for degree $d = 1$ with $\cos(2t)$ and $\sin(2t)$: $e^{3t}\bigl((At + B)\cos(2t) + (Ct + D)\sin(2t)\bigr)$.
+          4. Multiply by $t^1$ for resonance: $t e^{3t}\bigl((At + B)\cos(2t) + (Ct + D)\sin(2t)\bigr)$.
+          * Omitting the leading $t$ misses resonance ($s = 1$).
+          * Dropping $B, D$ misses the lower-degree polynomial terms.
+          * Dropping $\cos(2t)$ fails because differentiating $\sin(2t)$ generates $\cos(2t)$.
+        hints:
+          - "Solve $\\lambda^2 - 6\\lambda + 13 = 0$ and compare its roots to $\\mu = 3 + 2j$."
+          - "Remember: if $\\mu$ is a simple root ($s = 1$), multiply the COMPLETE degree-1 paired $\\cos/\\sin$ prototype by $t$."
+
+      - id: qz-prototype-sinh-superposition
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 4
+        related_block_id: th-prototype-algorithm
+        title: "Prototype Selection: Sum of Exponentials with Double Resonance"
+        question: |
+          What is the correct prototype $y_p(x)$ for
+          $$y''(x) - 4y'(x) + 4y(x) = \frac{e^{2x} - e^{-2x}}{2}?$$
+        options:
+          - "$A x^2 e^{2x} + B e^{-2x}$"
+          - "$A x e^{2x} + B e^{-2x}$"
+          - "$A x^2 e^{2x} + B x^2 e^{-2x}$"
+          - "$A e^{2x} + B e^{-2x}$"
+        correct_answer: "$A x^2 e^{2x} + B e^{-2x}$"
+        explanation: |
+          Characteristic polynomial: $P(\lambda) = (\lambda - 2)^2$, so $\lambda = 2$ is a **double root** ($s = 2$), while $\lambda = -2$ is **not a root** ($s = 0$).
+          Split the RHS into $\frac{1}{2}e^{2x} - \frac{1}{2}e^{-2x}$:
+          * For $\frac{1}{2}e^{2x}$ ($\mu_1 = 2$, multiplicity $s_1 = 2$): $A x^2 e^{2x}$.
+          * For $-\frac{1}{2}e^{-2x}$ ($\mu_2 = -2$, multiplicity $s_2 = 0$): $B e^{-2x}$.
+          Summing gives $y_p(x) = A x^2 e^{2x} + B e^{-2x}$.
+          * $A x e^{2x} + B e^{-2x}$ uses $s = 1$ instead of $s = 2$ for the double root $\lambda = 2$.
+          * $A x^2 e^{2x} + B x^2 e^{-2x}$ wrongly applies the $x^2$ shift to the non-resonant term $e^{-2x}$.
+          * $A e^{2x} + B e^{-2x}$ ignores resonance altogether.
+        hints:
+          - "Factor $\\lambda^2 - 4\\lambda + 4 = 0$ and note the multiplicity of $\\lambda = 2$."
+          - "Check $\\mu_1 = 2$ and $\\mu_2 = -2$ **independently**!"
+
+      - id: qz-prototype-zero-root-3rd-order
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 4
+        related_block_id: th-prototype-algorithm
+        title: "Computing $y_p(t)$ for a 3rd-Order ODE with Zero Root"
+        question: |
+          Find a particular solution $x_p(t)$ of
+          $$x'''(t) - 4x''(t) + 3x'(t) = 6t - 2.$$
+        options:
+          - "$x_p(t) = t^2 + 2t$"
+          - "$x_p(t) = 2t - \\frac{2}{3}$"
+          - "$x_p(t) = t^2 - 2t$"
+          - "$x_p(t) = t^2 + \\frac{2}{3}t$"
+        correct_answer: "$x_p(t) = t^2 + 2t$"
+        explanation: |
+          Characteristic polynomial: $\lambda(\lambda - 1)(\lambda - 3) = 0$, so $\lambda = 0$ is a **simple root** ($s = 1$).
+          Since $6t - 2$ has $\mu = 0$ and degree $1$, the prototype is $x_p(t) = t(At + B) = At^2 + Bt$.
+          Compute derivatives: $x_p' = 2At + B$, $x_p'' = 2A$, $x_p''' = 0$.
+          Substitute into $x''' - 4x'' + 3x' = 6t - 2$:
+          $$0 - 4(2A) + 3(2At + B) = 6At + (3B - 8A) = 6t - 2.$$
+          Match coefficients: $6A = 6 \implies A = 1$, and $3B - 8(1) = -2 \implies 3B = 6 \implies B = 2$.
+          Thus $x_p(t) = t^2 + 2t$.
+          * $2t - 2/3$ forgets the $t$-resonance shift (leaving $x_p''' = x_p'' = 0$ and unable to match $6t$).
+          * $t^2 - 2t$ makes a sign error when solving $3B - 8 = -2$.
+          * $t^2 + \frac{2}{3}t$ forgets the $-4x_p'' = -8A$ term.
+        hints:
+          - "Notice there is no $x(t)$ term on the LHS, so $\\lambda = 0$ is a root of multiplicity $s = 1$!"
+          - "Use $x_p(t) = At^2 + Bt$, compute $x_p', x_p'', x_p'''$, and match the coefficients of $t$ and $1$."
+
+      - id: qz-yp-coeff-calc
+        block_type: quiz_question
+        question_type: math_expression
+        difficulty: 3
+        related_block_id: th-computing-yp-ivp
+        title: "Particular Solution via Exponential Shortcut"
+        question: |
+          For the ODE $y''(x) - 5y'(x) + 6y(x) = 24 e^{-x}$, the particular solution has the form $y_p(x) = A e^{-x}$.
+          What is the exact value of $A$?
+        correct_answer: "2"
+        math_tolerance: 0.000001
+        explanation: |
+          The characteristic polynomial is $P(\lambda) = \lambda^2 - 5\lambda + 6 = (\lambda - 2)(\lambda - 3)$.
+          Since $\mu = -1$ is not a root, $L[A e^{-x}] = A\, P(-1)\, e^{-x}$:
+          $$P(-1) = (-1)^2 - 5(-1) + 6 = 1 + 5 + 6 = 12.$$
+          Setting $12 A = 24$ yields $A = 2$.
+        hints:
+          - "Use the shortcut $L[A e^{rx}] = A \\cdot P(r) e^{rx}$ with $r = -1$."
+          - "Compute $P(-1) = (-1)^2 - 5(-1) + 6$ and solve $P(-1)A = 24$."
+
+      - id: qz-amplitude-phase-yp
+        block_type: quiz_question
+        question_type: math_expression
+        difficulty: 3
+        related_block_id: th-computing-yp-ivp
+        title: "Amplitude of a Sinusoidal Particular Solution"
+        question: |
+          Suppose a particular solution is $y_p(t) = \frac{1}{10}\bigl(3\sin(4t) + 4\cos(4t)\bigr)$.
+          When written in amplitude-phase form $y_p(t) = R\sin(4t + \varphi)$ with $R > 0$, what is the exact amplitude $R$?
+        correct_answer: "0.5"
+        math_tolerance: 0.000001
+        explanation: |
+          Form the complex amplitude $z = a + bj = \frac{3}{10} + \frac{4}{10}j$.
+          Its modulus is the amplitude:
+          $$R = |z| = \frac{1}{10}\sqrt{3^2 + 4^2} = \frac{5}{10} = \frac{1}{2} = 0.5.$$
+        hints:
+          - "Recall that $a\\sin(\\omega t) + b\\cos(\\omega t) = R\\sin(\\omega t + \\varphi)$ with $R = \\sqrt{a^2 + b^2}$."
+          - "Compute $\\frac{1}{10}\\sqrt{3^2 + 4^2}$."
+
+      - id: qz-inverse-nonhom-rhs
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 4
+        related_block_id: th-inverse-nonhom
+        title: "Inverse Problem: Finding the RHS $b(x)$"
+        question: |
+          A linear constant-coefficient ODE has general solution
+          $$y(x) = e^{-x}(C_1 + C_2 x) + 4e^{x}, \qquad C_1, C_2 \in \mathbb{R}.$$
+          Which equation has this general solution?
+        options:
+          - "$y'' + 2y' + y = 16e^x$"
+          - "$y'' + 2y' + y = 4e^x$"
+          - "$y'' - 2y' + y = 16e^x$"
+          - "$y'' + 2y' + y = 8e^x$"
+        correct_answer: "$y'' + 2y' + y = 16e^x$"
+        explanation: |
+          1. From $y_h(x) = (C_1 + C_2 x)e^{-x}$, $\lambda = -1$ is a double root: $P(\lambda) = (\lambda + 1)^2 = \lambda^2 + 2\lambda + 1$, so $L[y] = y'' + 2y' + y$.
+          2. Compute $b(x) = L[y_p] = L[4e^x] = 4 P(1) e^x = 4(1 + 2 + 1)e^x = 16e^x$.
+          * $4e^x$ copies $y_p$ directly into the RHS without applying $L$.
+          * $y'' - 2y' + y = 16e^x$ has roots $+1$ instead of $-1$.
+          * $8e^x$ miscalculates $P(1)$ as $2$ instead of $4$.
+        hints:
+          - "First determine $P(\\lambda)$ from the homogeneous part $(C_1 + C_2 x)e^{-x}$."
+          - "Then evaluate $b(x) = L[4e^x] = 4 P(1) e^x$."

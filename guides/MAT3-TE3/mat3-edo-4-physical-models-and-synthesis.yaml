@@ -1,0 +1,273 @@
+id: mat3-edo-4-physical-models-and-synthesis
+title: "MAT3 EDO (4/4): Physical Modeling, Steady States & Full EDO Synthesis"
+description: "Translate physical and biological descriptions into Cauchy problems (Newton's cooling, mixing tanks, Stokes drag & terminal velocity, rate laws), interpret transient vs. steady-state regimes, and unify all Chapter 2 ODE techniques into one rapid decision workflow."
+category: Mathematics
+track: "MAT3 - Mathématiques 3 (HEIG-VD)"
+track_order: 5
+estimated_minutes: 50
+tags:
+  - math
+  - differential-equations
+  - physical-modeling
+  - steady-state
+  - mat3
+prerequisites:
+  - mat3-edo-3-non-homogeneous-prototypes
+sources:
+  - title: "MAT3 Exercices — Chapitre 2: Équations différentielles"
+    url_or_path: "sources/MAT3-TE3/MAT3-2627-Exercices-EDO.pdf"
+    notes: "Section 2.2.2 Physical Models (Ex. 2.23–2.25) and Section 2.3 Recap & Synthesis (Ex. 2.26–2.37)"
+
+sections:
+  - id: sec-translating-word-problems
+    title: "1. Translating Word Problems into Cauchy Problems"
+    blocks:
+      - id: th-modeling-dictionary
+        block_type: markdown
+        title: "The Phrase-to-ODE Translation Dictionary"
+        content: |
+          When a problem describes a physical, chemical, or biological system in words, translate it into a **Cauchy problem** (ODE + initial condition) using three strict habits:
+          1. **Name the unknown function and independent variable** with their units (e.g., $T(t)$ in °C, $y(t)$ in kg of salt, $v(t)$ in m/s).
+          2. **Watch the sign of the rate!**
+             * *"decreases at a rate proportional to..."* or *"cooling toward $T_{\text{env}} < T$"* $\implies$ **negative** derivative: $T'(t) = -k(T(t) - T_{\text{env}})$ with $k > 0$.
+             * *"proportional to the product of quantity $X$ and remaining amount $(K - X)$"* $\implies X'(t) = r \cdot X(t) \cdot (K - X(t))$ with $r > 0$.
+             * *"inflow minus outflow"* (conservation of mass) $\implies y'(t) = \text{rate}_{\text{in}} - \text{rate}_{\text{out}}$.
+          3. **Always attach the initial condition** $y(0) = y_0$ (a Cauchy problem is **incomplete** without it!) and **classify** the resulting ODE right away:
+             * Does it contain $y^2$ or $y(K - y)$? $\implies$ **Nonlinear**, but **separable**! (Guide 1)
+             * Is it $y' + ay = b$ with constants $a, b$? $\implies$ **Linear, constant-coefficient, non-homogeneous** (if $b \neq 0$), **and also separable**! (Guides 1 & 3)
+
+  - id: sec-first-order-linear-models
+    title: "2. First-Order Linear Models: Cooling, Mixing Tanks & Stokes Drag"
+    blocks:
+      - id: th-first-order-linear-template
+        block_type: markdown
+        title: "One Universal Template: $y'(t) + a y(t) = b$ ($a > 0$)"
+        content: |
+          Notice a remarkable unification across Exercises 2.23, 2.24, and 2.25: **all three** reduce to the exact same 1st-order linear constant-coefficient ODE:
+
+          $$y'(t) + a y(t) = b, \qquad y(0) = y_0 \qquad (a > 0)$$
+
+          Using Guide 3 ($y = y_h + y_p$):
+          * **Homogeneous solution (transient):** $y_h(t) = C e^{-at}$ (decays to $0$ as $t \to +\infty$ because $a > 0$!).
+          * **Particular solution (steady state / equilibrium):** Since $\mu = 0$ is NOT a root of $\lambda + a = 0$, try $y_p(t) = A \implies a A = b \implies y_p = \frac{b}{a}$.
+          * **Full Cauchy solution:** Applying $y(0) = C + \frac{b}{a} = y_0$ gives $C = y_0 - \frac{b}{a}$, so:
+
+          $$y(t) = \underbrace{\frac{b}{a}}_{\text{steady state } y_\infty} + \underbrace{\left(y_0 - \frac{b}{a}\right) e^{-at}}_{\text{decaying transient}}$$
+
+          ### How the Three Classic Models Fit This Exact Template
+
+          | Model | ODE | Constants $a, b$ | Steady State $\lim_{t\to\infty} y(t) = \frac{b}{a}$ |
+          | :--- | :--- | :--- | :--- |
+          | **Newton's Cooling** (Ex. 2.23) | $T' + k T = k T_{\text{env}}$ | $a = k$, $b = k T_{\text{env}}$ | $T_\infty = T_{\text{env}}$ (ambient temperature) |
+          | **Mixing Tank** (Ex. 2.24) | $y' + \frac{q}{V} y = c_{\text{in}} q$ | $a = \frac{q}{V}$, $b = c_{\text{in}} q$ | $y_\infty = c_{\text{in}} V$ (tank matches inflow concentration!) |
+          | **Falling Ball / Stokes Drag** (Ex. 2.25) | $v' + \frac{k}{m} v = g\!\left(1 - \frac{\mu}{\rho}\right)$ | $a = \frac{k}{m}$, $b = g\!\left(1 - \frac{\mu}{\rho}\right)$ | Terminal velocity $v_L = \frac{m g}{k}\!\left(1 - \frac{\mu}{\rho}\right)$ |
+
+          > [!TIP]
+          > **Instant physical sanity check:** You can find the steady state / terminal velocity $y_\infty$ **before even solving the ODE** by setting $y'(t) = 0$!
+          > For example, in Ex. 2.25, setting $\frac{dv}{dt} = 0$ in $\frac{dv}{dt} + \frac{k}{m}v = g(1 - \mu/\rho)$ immediately gives $v_L = \frac{m g}{k}(1 - \mu/\rho)$!
+
+      - id: deriv-mixing-tank
+        block_type: derivation
+        title: "Worked Example: Salt Mixing Tank (Ex. 2.24)"
+        problem: |
+          A tank holds $5000\text{ L}$ of brine containing $20\text{ kg}$ of salt at $t = 0$. Brine with concentration $0.03\text{ kg/L}$ flows in at $25\text{ L/min}$, and the well-stirred mixture flows out at the same rate $25\text{ L/min}$. Find the salt mass $y(t)$ (in kg) after $t$ minutes, and evaluate $y(30)$.
+        steps:
+          - title: "1. Compute inflow rate and outflow rate"
+            prompt: "Express both rates in $\\text{kg/min}$."
+            content: |
+              * **Rate in:** $0.03\text{ kg/L} \times 25\text{ L/min} = 0.75\text{ kg/min}$.
+              * **Rate out:** Because the volume stays constant at $5000\text{ L}$, the concentration in the tank is $\frac{y(t)}{5000}\text{ kg/L}$, so:
+                $$\text{rate}_{\text{out}} = \frac{y(t)}{5000} \times 25 = \frac{y(t)}{200}\text{ kg/min}.$$
+          - title: "2. Write the Cauchy problem"
+            content: |
+              $$\begin{cases} y'(t) + \frac{1}{200} y(t) = 0.75 \\ y(0) = 20 \end{cases}$$
+          - title: "3. Solve using $y = y_h + y_p$ and apply $y(0) = 20$"
+            prompt: "Find the steady-state salt mass $y_p$ and the transient constant $C$."
+            content: |
+              * Homogeneous: $y_h(t) = C e^{-t/200}$.
+              * Particular (constant): $\frac{1}{200} A = 0.75 \implies A = 150\text{ kg}$ (which equals $0.03 \times 5000\text{ L}$ ✓).
+              * Initial condition: $y(0) = C + 150 = 20 \implies C = -130$.
+              $$y(t) = 150 - 130 e^{-t/200}$$
+          - title: "4. Evaluate at $t = 30$ minutes"
+            content: |
+              $$y(30) = 150 - 130 e^{-30/200} = 150 - 130 e^{-0.15} \approx 150 - 130(0.8607) \approx 38.1\text{ kg}.$$
+        conclusion: |
+          $y(t) = 150 - 130 e^{-t/200}$ kg. As $t \to +\infty$, $y(t) \to 150$ kg (equilibrium concentration $0.03$ kg/L), and after 30 minutes there is $\approx 38.1$ kg of salt.
+
+      - id: sim-newton-cooling
+        block_type: simulation
+        title: "Interactive Explorer: Exponential Approach to Equilibrium"
+        description: "Explore Newton's law of cooling T(t) = T_env + (T0 - T_env) * e^(-k*t). Adjust the cooling rate k and elapsed time t to see how fast the transient decays."
+        formula: "T(t) = T_{\\text{env}} + (T_0 - T_{\\text{env}}) e^{-k t}"
+        variables:
+          - id: T0
+            name: "Initial Temperature T₀ (°C)"
+            min: 40
+            max: 100
+            step: 5
+            default: 90
+          - id: Tenv
+            name: "Ambient Temperature T_env (°C)"
+            min: 0
+            max: 35
+            step: 5
+            default: 20
+          - id: k
+            name: "Cooling Rate k (min⁻¹)"
+            min: 0.02
+            max: 0.2
+            step: 0.02
+            default: 0.08
+          - id: t
+            name: "Elapsed Time t (min)"
+            min: 0
+            max: 60
+            step: 2
+            default: 15
+        compute_expression: "Number((Tenv + (T0 - Tenv) * Math.exp(-k * t)).toFixed(2))"
+        chart_type: line
+        output_label: "Temperature T(t) (°C)"
+
+  - id: sec-master-flowchart-and-pitfalls
+    title: "3. Master EDO Decision Flowchart & Pitfall Clinic"
+    blocks:
+      - id: diag-master-edo-flowchart
+        block_type: kroki
+        diagram_type: mermaid
+        title: "Chapter 2 Master EDO Strategy Map"
+        source: |
+          flowchart TD
+            Start["Given an ODE (or word problem)"] --> Simp["1. Simplify algebraically & classify<br/>(Order? Linear/Linearizable? Const. Coeff.? Homog.?)"]
+            Simp --> Sub{"Substitution R = Φ(y)<br/>given in prompt?"}
+            Sub -->|"Yes (e.g. Gompertz)"| Chain["Apply chain rule R' = Φ'(y)·y'<br/>Convert ODE & IC to R, solve, invert"]
+            Sub -->|"No"| LinCC{"Linear with<br/>constant coefficients?"}
+            LinCC -->|"No (or 1st-order nonlinear)"| Sep["Try Separating Variables:<br/>h(y)y' = g(x) + check singular sols<br/>(Use definite integral for Cauchy)"]
+            LinCC -->|"Yes"| Hom{"Homogeneous<br/>b(x) ≡ 0?"}
+            Hom -->|"Yes"| Char["Factor P(λ) = 0<br/>Write y_h from roots & multiplicities"]
+            Hom -->|"No"| NonHom["1. Find y_h from P(λ) = 0<br/>2. Expand b(x), find μ = α+jβ & mult. s<br/>3. Build x^s-shifted prototype y_p & solve coeffs"]
+            Char --> IC["Apply Initial Conditions<br/>to FULL y(x) = y_h + y_p!"]
+            NonHom --> IC
+        caption: "Use this 10-second triage map at the start of every ODE problem to pick the exact right method on the first try."
+
+      - id: th-pitfall-clinic
+        block_type: markdown
+        title: "Top 6 Exam Pitfalls (And How to Catch Them in 10 Seconds)"
+        content: |
+          | Pitfall | Classic Mistake | 10-Second Fix |
+          | :--- | :--- | :--- |
+          | **1. Classifying unsimplified ODEs** | Calling $y' = x e^{x + \ln y}$ or $\frac{(xy)'}{x} = y'' + \frac{y}{x}$ nonlinear | Always simplify $\ln$, $e^{\ln y} = y$, product rules, and $\sin(\pi) = 0$ first! |
+          | **2. Applying ICs to $y_h$ alone** | Solving for $C_1, C_2$ before adding $y_p(x)$ | **Always** form $y = y_h + y_p$ first, then evaluate $y(x_0), y'(x_0)$. |
+          | **3. Missing resonance shift $x^s$** | Using $A\cos(\beta x) + B\sin(\beta x)$ when $\pm j\beta$ is a root of $P(\lambda)$ | Always factor $P(\lambda)$ **before** writing $y_p$, and check multiplicity $s$ of $\mu = \alpha + j\beta$. |
+          | **4. Incomplete polynomial / missing trig partner** | Guessing $Ax^2 e^{3x}$ instead of $(Ax^2 + Bx + C)e^{3x}$, or omitting $\sin$ when $b(x)$ has $\cos$ | Include all powers $d, d-1, \dots, 0$, and pair $\cos(\beta x)$ & $\sin(\beta x)$ with the same max degree $d$. |
+          | **5. Wrong sign in $1/y^2$ or $\sqrt{\cdot}$ branch** | $\int y^{-2}\,dy = +\frac{1}{y}$ or picking $+\sqrt{\cdot}$ when $y(x_0) < 0$ | Differentiate your antiderivative mentally, and plug $x = x_0$ into your final answer! |
+          | **6. Dropping the $\lambda = 0$ root** | Writing $y_h = C_1 e^{2x} + C_2 e^{x}$ for $y''' - 3y'' + 2y' = 0$ | Count arbitrary constants! An order-$n$ linear ODE **must** have $n$ constants ($C_1, \dots, C_n$). |
+
+  - id: sec-comprehensive-synthesis
+    title: "4. Comprehensive Chapter 2 Synthesis & Diagnostic Check"
+    blocks:
+      - id: qz-model-epidemic-classify
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 3
+        related_block_id: th-modeling-dictionary
+        title: "Word-Problem Modeling & Classification"
+        question: |
+          A rumor spreads in a campus of $N$ students. The rate of change of the number of students $S(t)$ who have heard the rumor is proportional (with constant $k > 0$) to the product of the number of students who have heard it and the number who have **not** yet heard it.
+          Which ODE models $S(t)$, and how is it classified?
+        options:
+          - "$S'(t) = k\\, S(t)\\bigl(N - S(t)\\bigr)$ — separable, **nonlinear**"
+          - "$S'(t) = k\\, S(t)\\bigl(N - S(t)\\bigr)$ — linear, non-homogeneous, constant coefficients"
+          - "$S'(t) = k\\, N\\bigl(N - S(t)\\bigr)$ — linear, non-homogeneous, constant coefficients"
+          - "$S'(t) = k\\, N\\, S(t)$ — linear, homogeneous, constant coefficients"
+        correct_answer: "$S'(t) = k\\, S(t)\\bigl(N - S(t)\\bigr)$ — separable, **nonlinear**"
+        explanation: |
+          The number who have heard it is $S(t)$, and the number who have not is $N - S(t)$. Their product is $S(t)(N - S(t))$, giving:
+          $$S'(t) = k\, S(t)\bigl(N - S(t)\bigr) = k N S(t) - k S(t)^2.$$
+          * **Separable:** Yes, $\frac{S'}{S(N - S)} = k$ (the Verhulst logistic equation!).
+          * **Nonlinear:** Because of the $-k S(t)^2$ term!
+          * The other options either misclassify $S^2$ as linear or replace $S(t)$ by the constant $N$.
+        hints:
+          - "Express 'number who have heard it' and 'number who have not heard it' in terms of $S(t)$ and $N$."
+          - "Expand the product $S(t)(N - S(t))$ to check whether $S(t)^2$ appears."
+
+      - id: qz-stokes-terminal-velocity
+        block_type: quiz_question
+        question_type: math_expression
+        difficulty: 3
+        related_block_id: th-first-order-linear-template
+        title: "Terminal Velocity from a Linear Drag ODE"
+        question: |
+          A falling object's speed $v(t)$ satisfies the ODE
+          $$v'(t) + 0.4\, v(t) = 8, \qquad v(0) = 0.$$
+          What is its terminal velocity $v_L = \lim_{t \to +\infty} v(t)$ (in m/s)?
+        correct_answer: "20"
+        math_tolerance: 0.000001
+        explanation: |
+          Setting $v'(t) = 0$ at steady state gives $0.4\, v_L = 8 \implies v_L = \frac{8}{0.4} = 20\text{ m/s}$.
+          Equivalently, solving the Cauchy problem yields $v(t) = 20(1 - e^{-0.4t})$, whose limit as $t \to +\infty$ is $20$.
+        hints:
+          - "At terminal velocity $v_L$, acceleration $v'(t)$ approaches $0$."
+          - "Solve $0.4\\, v_L = 8$ (or solve $v(t) = y_h + y_p$ and take $t \\to +\\infty$)."
+
+      - id: qz-mixing-tank-equilibrium
+        block_type: quiz_question
+        question_type: math_expression
+        difficulty: 3
+        related_block_id: th-first-order-linear-template
+        title: "Mixing Tank Long-Term Equilibrium"
+        question: |
+          A tank holds $400\text{ L}$ of pure water ($y(0) = 0$). Solution containing $0.25\text{ kg/L}$ of dye enters at $10\text{ L/min}$ and leaves well-mixed at $10\text{ L/min}$.
+          After a very long time ($t \to +\infty$), how many kilograms of dye are in the tank?
+        correct_answer: "100"
+        math_tolerance: 0.000001
+        explanation: |
+          Inflow rate: $0.25 \times 10 = 2.5\text{ kg/min}$. Outflow rate: $\frac{y(t)}{400} \times 10 = \frac{y(t)}{40}\text{ kg/min}$.
+          ODE: $y' + \frac{1}{40} y = 2.5$.
+          At equilibrium ($y' = 0$): $y_\infty = 40 \times 2.5 = 100\text{ kg}$ (which also equals $0.25\text{ kg/L} \times 400\text{ L}$!).
+        hints:
+          - "Write the mass balance $y'(t) = \\text{rate}_{\\text{in}} - \\text{rate}_{\\text{out}}$."
+          - "At steady state, the tank's concentration equals the inflow concentration ($0.25\\text{ kg/L}$)."
+
+      - id: qz-synthesis-nonhom-ivp
+        block_type: quiz_question
+        question_type: math_expression
+        difficulty: 4
+        related_block_id: th-pitfall-clinic
+        title: "Synthesis: Non-Homogeneous 1st-Order Cauchy Problem"
+        question: |
+          Let $y(x)$ solve the Cauchy problem
+          $$\begin{cases} y'(x) + 2y(x) = 4e^{-2x} \\ y(0) = 3 \end{cases}$$
+          Compute the exact value of $y(1)$ (you may write `e`, e.g. `7*e^(-2)`).
+        correct_answer: "7*e^(-2)"
+        math_tolerance: 0.000001
+        explanation: |
+          1. Homogeneous: $\lambda + 2 = 0 \implies \lambda = -2 \implies y_h(x) = C e^{-2x}$.
+          2. Particular: Critical value $\mu = -2$ is a **simple root** ($s = 1$), so try $y_p(x) = A x e^{-2x}$.
+             Then $y_p' + 2y_p = A(1 - 2x)e^{-2x} + 2A x e^{-2x} = A e^{-2x} = 4e^{-2x} \implies A = 4$.
+          3. Full solution: $y(x) = (C + 4x)e^{-2x}$.
+          4. Initial condition: $y(0) = C = 3 \implies y(x) = (3 + 4x)e^{-2x}$.
+          5. Evaluate at $x = 1$: $y(1) = (3 + 4)e^{-2} = 7e^{-2}$.
+        hints:
+          - "Notice $\\mu = -2$ matches the homogeneous root $\\lambda = -2$, so use the resonant prototype $y_p(x) = A x e^{-2x}$!"
+          - "Apply $y(0) = 3$ to the full solution $y(x) = C e^{-2x} + A x e^{-2x}$, then plug in $x = 1$."
+
+      - id: ref-full-chapter-audit
+        block_type: reflection_rubric
+        title: "Final Self-Audit: Triage & Plan Four Different ODEs"
+        answer_mode: text
+        prompt: |
+          Without computing the final numbers, state the **classification** and the **exact solution plan** (method, critical value / resonance if applicable) for each of these four equations:
+          1. $x y'(x) - 2y(x) = 0$ with $y(1) = 5$
+          2. $y''(x) + 4y'(x) + 8y(x) = 0$ with $y(0) = 1, y'(0) = 0$
+          3. $y''(x) + 4y'(x) + 4y(x) = (3x - 1)e^{-2x}$
+          4. $y(x) = e^{x}(C_1 + C_2 x) + \cos(x)$ (find the ODE!)
+        self_check_criteria:
+          - "1: Identified as linear, homogeneous, variable-coefficient, AND separable $\\frac{y'}{y} = \\frac{2}{x}$; solve by separation + definite integral from $1$ to $x$."
+          - "2: Identified as 2nd-order linear homogeneous with constant coefficients; roots $\\lambda = -2 \\pm 2j$ ($\\Delta < 0$), $y = e^{-2x}(C_1\\cos 2x + C_2\\sin 2x)$, find $C_1, C_2$ from $y(0), y'(0)$."
+          - "3: Identified as 2nd-order linear non-homogeneous with constant coefficients; double root $\\lambda = -2$ ($s = 2$) matches $\\mu = -2$, so prototype is $y_p = x^2(Ax + B)e^{-2x}$."
+          - "4: Identified as inverse non-homogeneous problem; from $y_h = (C_1+C_2 x)e^x$ get $L[y] = y'' - 2y' + y$, then compute $b(x) = L[\\cos x] = -\\cos x + 2\\sin x + \\cos x = 2\\sin x$."
+        model_answer: |
+          1. **$x y' - 2y = 0$, $y(1) = 5$:** Linear, homogeneous, **variable** coefficients — and **separable**! Separate as $\frac{y'}{y} = \frac{2}{x}$ and integrate from $1$ to $s$ to get $y(x) = 5x^2$.
+          2. **$y'' + 4y' + 8y = 0$:** 2nd-order linear, homogeneous, constant coefficients. Characteristic roots $\lambda = -2 \pm 2j$ ($\Delta = -16 < 0$). General solution $y = e^{-2x}(C_1\cos 2x + C_2\sin 2x)$, then apply $y(0) = 1, y'(0) = 0$.
+          3. **$y'' + 4y' + 4y = (3x - 1)e^{-2x}$:** 2nd-order linear, non-homogeneous, constant coefficients. $P(\lambda) = (\lambda + 2)^2$ has double root $\lambda = -2$ ($s = 2$). Critical value $\mu = -2$ matches with multiplicity $2$, so $y_p(x) = x^2(Ax + B)e^{-2x}$.
+          4. **Inverse problem $y = e^x(C_1 + C_2 x) + \cos(x)$:** Split $y_h = (C_1 + C_2 x)e^x$ ($\lambda = 1$ double root $\implies L[y] = y'' - 2y' + y$) and $y_p = \cos(x)$. Compute $b(x) = L[\cos x] = (-\cos x) - 2(-\sin x) + \cos x = 2\sin(x)$, giving $y'' - 2y' + y = 2\sin(x)$.

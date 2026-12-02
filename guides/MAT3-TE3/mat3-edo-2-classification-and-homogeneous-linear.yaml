@@ -1,0 +1,439 @@
+id: mat3-edo-2-classification-and-homogeneous-linear
+title: "MAT3 EDO (2/4): ODE Classification & Homogeneous Linear Constant-Coefficient ODEs"
+description: "Master ODE classification (linearity, hidden linearizability, homogeneity, constant coefficients), solve 1st-, 2nd-, and higher-order homogeneous linear constant-coefficient ODEs via the characteristic polynomial, handle Cauchy problems and parameter discussions, and reconstruct ODEs from their general solutions."
+category: Mathematics
+track: "MAT3 - Mathématiques 3 (HEIG-VD)"
+track_order: 3
+estimated_minutes: 60
+tags:
+  - math
+  - differential-equations
+  - linear-ode
+  - homogeneous-ode
+  - characteristic-polynomial
+  - mat3
+prerequisites:
+  - mat3-edo-1-foundations-and-separable
+sources:
+  - title: "MAT3 Exercices — Chapitre 2: Équations différentielles"
+    url_or_path: "sources/MAT3-TE3/MAT3-2627-Exercices-EDO.pdf"
+    notes: "Section 2.2 Classification (Ex. 2.9–2.10), Section 2.2.1 Homogeneous Linear Constant-Coefficient ODEs (Ex. 2.11–2.15), and recap exercises (Ex. 2.28a, 2.30, 2.31, 2.37)"
+
+sections:
+  - id: sec-ode-classification
+    title: "1. Classifying ODEs: Linearity, Linearizability, Homogeneity & Constant Coefficients"
+    blocks:
+      - id: th-classification-rules
+        block_type: markdown
+        title: "The Standard Linear Form & Hidden Linearizability Traps"
+        content: |
+          An $n$-th order ODE in the unknown function $y(x)$ is **linear** if it can be written in the canonical form:
+
+          $$a_n(x)\, y^{(n)} + \dots + a_2(x)\, y'' + a_1(x)\, y' + a_0(x)\, y = b(x)$$
+
+          where $a_0(x), \dots, a_n(x)$ and $b(x)$ depend **only on the independent variable $x$** (never on $y$ or its derivatives!).
+
+          Once you put an ODE into this form (all $y, y', \dots, y^{(n)}$ terms on the **left**, pure $x$-terms and constants on the **right**), read off three independent properties:
+
+          1. **Linear (*linéaire*) / Linearizable (*linéarisable*):**
+             * **Allowed:** Any function of $x$ multiplying $y^{(k)}$ (like $x^2 y'$, $\sin(x) y$, $e^x$ on the RHS).
+             * **Forbidden (Nonlinear):** Powers like $y^2$ or $(y'')^2$, products of the unknown and its derivatives like $y y''$ or $v \frac{dv}{dt}$, or nonlinear functions of $y$ like $\sin(y)$, $\sqrt{y}$, $1/y$ — **unless** simple algebra removes them!
+          2. **Homogeneous (*homogène*):** Only defined for linear ODEs! True if and only if **$b(x) \equiv 0$** (zero forcing / no pure-$x$ or non-zero constant term).
+             * Careful: $y' + y - 3 = 0 \iff y' + y = 3$ has $b(x) = 3 \neq 0$, so it is **NOT homogeneous**!
+          3. **Constant coefficients (*à coefficients constants*):** Only defined for linear ODEs! True if and only if every $a_k(x)$ is a **real constant** (independent of $x$) — note that **$b(x)$ is allowed to depend on $x$**!
+             * Example: $y'' - 3y' = 1 + x^2$ **IS** constant-coefficient (LHS coefficients are $1, -3, 0$), even though $b(x) = 1 + x^2$ depends on $x$!
+
+          ### The 5 Algebraic Disguises (Always Simplify First!)
+          Never classify an ODE before simplifying it algebraically:
+
+          | Disguised Equation | Simplification | Verdict |
+          | :--- | :--- | :--- |
+          | $\frac{y'}{y} = \frac{1}{x}$ | Multiply by $x y$: $x y' - y = 0$ | **Linearizable!** Homogeneous, **non-constant** coefficients |
+          | $\frac{d}{dx}\ln(y) = \frac{x}{1 + x^2}$ | Chain rule: $\frac{y'}{y} = \frac{x}{1+x^2} \implies (1+x^2)y' - xy = 0$ | **Linearizable!** Homogeneous, **non-constant** coefficients |
+          | $y' = x^2 e^{x + \ln(y)}$ | $e^{x + \ln(y)} = e^x \cdot y \implies y' - (x^2 e^x) y = 0$ | **Linearizable!** Homogeneous, **non-constant** coefficients |
+          | $\frac{(x y)'}{x} = y'' + \frac{y}{x}$ | Product rule: $\frac{y + x y'}{x} = y'' + \frac{y}{x} \implies y'' - y' = 0$ | **Linearizable!** Homogeneous, **constant** coefficients! |
+          | $\cos(\pi/3)\, y'' + 2y = \sin(\pi)\, x$ | $\cos(\pi/3) = \frac{1}{2}$ (constant!), $\sin(\pi) = 0$! | **Linear**, **homogeneous**, **constant** coefficients! |
+
+          Contrast with **genuinely non-linearizable** equations:
+          * $\frac{y''}{x} + \frac{1}{y} = \sqrt{x}\, y'$: multiplying by $y$ gives $\frac{y y''}{x} + 1 = \sqrt{x}\, y y'$ — still contains $y y''$ and $y y'$, so **NOT linearizable**.
+          * $y' \sin(y) = 0$ or $y'' - 2y' + y^2 = 0$: **NOT linearizable**.
+
+      - id: diag-classification-tree
+        block_type: kroki
+        diagram_type: mermaid
+        title: "ODE Classification Checklist (Simplify First!)"
+        source: |
+          flowchart TD
+            Raw["Raw ODE"] --> Simp["Step 1: Simplify algebraically<br/>(expand products, e^(ln y)=y, (d/dx)ln y = y'/y, eval sin π = 0)"]
+            Simp --> Move["Step 2: Move all y, y', ..., y^(n) to LHS<br/>and pure-x / constant terms to RHS b(x)"]
+            Move --> Lin{"Are y, y', ..., y^(n)<br/>strictly degree 1 & never<br/>multiplied together?"}
+            Lin -->|"No"| NonLin["Nonlinear<br/>(Homogeneous & Const. Coeff. N/A)"]
+            Lin -->|"Yes"| Linear["Linear / Linearizable"]
+            Linear --> Hom{"Is RHS b(x) ≡ 0?"}
+            Linear --> Const{"Are all LHS a_k(x)<br/>independent of x?"}
+            Hom -->|"Yes"| HYes["Homogeneous"]
+            Hom -->|"No"| HNo["Non-Homogeneous"]
+            Const -->|"Yes"| CYes["Constant Coefficients"]
+            Const -->|"No"| CNo["Variable Coefficients"]
+        caption: "Always simplify and move all y-terms to the LHS before judging linearity, homogeneity, and constant coefficients."
+
+      - id: fc-linear-const-coeff-trap
+        block_type: flashcard
+        title: "Does $b(x)$ Affect 'Constant Coefficients'?"
+        front: |
+          Is the ODE $y'' - 5y' + 6y = x^3 e^x$ a linear ODE **with constant coefficients**?
+        back: |
+          **YES!** "Constant coefficients" refers **strictly to the coefficients $a_n, \dots, a_0$ on the left-hand side** multiplying $y^{(n)}, \dots, y$.
+          Here $a_2 = 1$, $a_1 = -5$, $a_0 = 6$ are all real constants.
+          The right-hand side $b(x) = x^3 e^x$ only determines whether the equation is **homogeneous** ($b \equiv 0$) or **non-homogeneous** ($b \not\equiv 0$).
+        hint: "Check which terms define 'constant coefficients' vs. 'homogeneous'."
+        tags:
+          - classification
+          - linear-ode
+
+  - id: sec-homogeneous-1st-2nd
+    title: "2. 1st- & 2nd-Order Homogeneous Linear ODEs (Characteristic Polynomial)"
+    blocks:
+      - id: th-characteristic-polynomial
+        block_type: markdown
+        title: "The Exponential Ansatz $y = e^{\\lambda x}$ & The Three Regimes"
+        content: |
+          ### First-Order Homogeneous: $y' + a y = 0$ (Ex. 2.11–2.12)
+          Trying $y(x) = e^{\lambda x}$ gives $(\lambda + a)e^{\lambda x} = 0 \implies \lambda = -a$. The general solution is:
+          $$y(x) = C e^{-ax}, \qquad C \in \mathbb{R}.$$
+          For an initial condition $y(x_0) = y_0$ (even when $x_0 \neq 0$, e.g. $u(3) = 7$ for $u' = 30u$), write $y(x) = y_0 e^{-a(x - x_0)}$ directly — no messy exponentials!
+
+          ---
+
+          ### Second-Order Homogeneous: $a y'' + b y' + c y = 0$ ($a \neq 0$) (Ex. 2.13)
+          Substitute $y(x) = e^{\lambda x}$: since $y' = \lambda e^{\lambda x}$ and $y'' = \lambda^2 e^{\lambda x}$, dividing by $e^{\lambda x} \neq 0$ produces the **characteristic equation (*équation caractéristique*)**:
+
+          $$P(\lambda) = a\lambda^2 + b\lambda + c = 0$$
+
+          Compute the discriminant $\Delta = b^2 - 4ac$. Every 2nd-order homogeneous constant-coefficient ODE falls into **one of three cases**:
+
+          | Case | Roots of $a\lambda^2 + b\lambda + c = 0$ | Real General Solution $y_h(x)$ ($C_1, C_2 \in \mathbb{R}$) | Physical Regime (when $a,b,c > 0$) |
+          | :--- | :--- | :--- | :--- |
+          | **1. $\Delta > 0$** | Two distinct real roots $\lambda_1 \neq \lambda_2$ | $C_1 e^{\lambda_1 x} + C_2 e^{\lambda_2 x}$ | Overdamped (*suramorti*) |
+          | **2. $\Delta = 0$** | One double real root $\lambda_0 = -\frac{b}{2a}$ | $(C_1 + C_2 x) e^{\lambda_0 x}$ | Critically damped (*amortissement critique*) |
+          | **3. $\Delta < 0$** | Complex conjugate roots $\lambda_{1,2} = \alpha \pm j\beta$ ($\beta > 0$) | $e^{\alpha x}\bigl(C_1 \cos(\beta x) + C_2 \sin(\beta x)\bigr)$ | Underdamped (*sous-amorti*) or pure oscillation ($\alpha = 0$) |
+
+          > [!IMPORTANT]
+          > **Special cases to recognize instantly:**
+          > * **Missing $y$ term** ($y'' - 6y' = 0$): $\lambda(\lambda - 6) = 0 \implies \lambda_1 = 0, \lambda_2 = 6 \implies y = C_1 e^{0x} + C_2 e^{6x} = C_1 + C_2 e^{6x}$.
+          > * **Missing $y'$ term with $+$** ($y'' + \omega^2 y = 0$): $\lambda = \pm j\omega$ ($\alpha = 0, \beta = \omega$) $\implies y = C_1 \cos(\omega x) + C_2 \sin(\omega x)$.
+          > * **Missing $y'$ term with $-$** ($y'' - k^2 y = 0$): $\lambda = \pm k$ (real!) $\implies y = C_1 e^{kx} + C_2 e^{-kx}$.
+
+      - id: plot-three-damping-regimes
+        block_type: function_plot
+        title: "The Three Homogeneous Regimes ($y(0) = 1, y'(0) = 0$)"
+        x_min: 0
+        x_max: 6
+        x_label: "t"
+        y_label: "y(t)"
+        functions:
+          - expression: "2*exp(-0.5*x) - exp(-x)"
+            label: "Δ > 0 (Overdamped: λ = -0.5, -1)"
+            color: "#0284c7"
+          - expression: "(1 + x)*exp(-x)"
+            label: "Δ = 0 (Critically damped: λ = -1 double)"
+            color: "#059669"
+          - expression: "exp(-0.4*x)*(cos(2.5*x) + 0.16*sin(2.5*x))"
+            label: "Δ < 0 (Underdamped: λ = -0.4 ± 2.5j)"
+            color: "#e11d48"
+
+  - id: sec-cauchy-and-parameters
+    title: "3. Homogeneous Cauchy Problems & Parameter Discussions"
+    blocks:
+      - id: th-cauchy-2nd-order
+        block_type: markdown
+        title: "Solving for $C_1, C_2$ & Handling Non-Zero $x_0$ or Parameters"
+        content: |
+          To solve a 2nd-order homogeneous Cauchy problem:
+          1. Find the general solution $y(x)$ containing $C_1, C_2$.
+          2. Differentiate $y(x)$ **carefully** using the product rule (especially for $(C_1 + C_2 x)e^{\lambda_0 x}$ and $e^{\alpha x}(C_1\cos(\beta x) + C_2\sin(\beta x))$!).
+          3. Plug in $x = x_0$ to form a $2 \times 2$ linear system for $C_1, C_2$:
+             $$\begin{cases} y(x_0) = y_0 \\ y'(x_0) = v_0 \end{cases}$$
+          4. **Always verify** your final formula at $x = x_0$! Checking $y(x_0)$ and $y'(x_0)$ takes 15 seconds and catches 95% of sign/algebra slips.
+
+          > [!TIP]
+          > **Shortcut for $x_0 \neq 0$:** When initial conditions are given at $x_0 = 1$ (like Ex. 2.14c: $4y'' - 4y' + y = 0$ with $y(1) = 0, y'(1) = -1$), because the ODE has constant coefficients, it is shift-invariant! You can write the general solution directly in terms of $(x - x_0)$:
+          > $$y(x) = \bigl(\tilde{C}_1 + \tilde{C}_2 (x - 1)\bigr) e^{(x - 1)/2}$$
+          > Then $y(1) = \tilde{C}_1 = 0$ and $y'(1) = \tilde{C}_2 + \frac{1}{2}\tilde{C}_1 = -1 \implies \tilde{C}_2 = -1$, giving $y(x) = -(x - 1)e^{(x-1)/2} = (1 - x)e^{(x-1)/2}$ in two lines!
+
+      - id: deriv-complex-cauchy
+        block_type: derivation
+        title: "Worked Example: Underdamped Cauchy Problem (Ex. 2.14e Style)"
+        problem: |
+          Solve the Cauchy problem $y''(x) + 2y'(x) + 5y(x) = 0$ with $y(0) = 3$ and $y'(0) = -1$.
+        steps:
+          - title: "Solve the characteristic equation"
+            prompt: "Compute $\\Delta$ and the complex conjugate roots of $\\lambda^2 + 2\\lambda + 5 = 0$."
+            content: |
+              $$\Delta = 2^2 - 4(1)(5) = -16 < 0 \implies \lambda_{1,2} = \frac{-2 \pm 4j}{2} = -1 \pm 2j$$
+              So $\alpha = -1$ and $\beta = 2$.
+          - title: "Write the general solution and its derivative"
+            prompt: "Apply the product rule carefully to $y(x) = e^{-x}(C_1 \\cos(2x) + C_2 \\sin(2x))$."
+            content: |
+              $$y(x) = e^{-x}\bigl(C_1 \cos(2x) + C_2 \sin(2x)\bigr)$$
+              $$y'(x) = -e^{-x}\bigl(C_1 \cos(2x) + C_2 \sin(2x)\bigr) + e^{-x}\bigl(-2C_1 \sin(2x) + 2C_2 \cos(2x)\bigr)$$
+            note: "Tip: you don't even need to expand $y'(x)$ completely before plugging in $x = 0$!"
+          - title: "Evaluate at $x = 0$ and solve for $C_1, C_2$"
+            content: |
+              Since $e^0 = 1$, $\cos(0) = 1$, $\sin(0) = 0$:
+              $$\begin{cases} y(0) = C_1 = 3 \\ y'(0) = -C_1 + 2C_2 = -1 \end{cases} \implies 2C_2 = -1 + 3 = 2 \implies C_2 = 1$$
+        conclusion: |
+          $$y(x) = e^{-x}\bigl(3\cos(2x) + \sin(2x)\bigr).$$
+          Check: $y(0) = 3$ ✓, $y'(0) = -3 + 2(1) = -1$ ✓.
+
+      - id: deriv-parameter-discussion
+        block_type: derivation
+        title: "Worked Example: Discussing the General Solution by Parameter $m$ (Ex. 2.37)"
+        problem: |
+          Discuss the general solution of $y''(x) + 2y'(x) + m y(x) = 0$ as a function of the real parameter $m \in \mathbb{R}$.
+        steps:
+          - title: "Compute the characteristic discriminant $\\Delta(m)$"
+            content: |
+              Characteristic polynomial: $P(\lambda) = \lambda^2 + 2\lambda + m$.
+              $$\Delta(m) = 2^2 - 4(1)(m) = 4(1 - m).$$
+          - title: "Split into the three sign cases of $\\Delta(m)$"
+            prompt: "For which values of $m$ is $\\Delta > 0$, $\\Delta = 0$, and $\\Delta < 0$?"
+            content: |
+              * **Case 1 ($m < 1 \iff \Delta > 0$):** Two distinct real roots $\lambda_{1,2} = -1 \pm \sqrt{1 - m}$:
+                $$y(x) = C_1 e^{(-1 + \sqrt{1-m})x} + C_2 e^{(-1 - \sqrt{1-m})x}$$
+              * **Case 2 ($m = 1 \iff \Delta = 0$):** Double real root $\lambda_0 = -1$:
+                $$y(x) = (C_1 + C_2 x)e^{-x}$$
+              * **Case 3 ($m > 1 \iff \Delta < 0$):** Complex conjugate roots $\lambda_{1,2} = -1 \pm j\sqrt{m - 1}$:
+                $$y(x) = e^{-x}\Bigl(C_1 \cos\!\bigl(\sqrt{m - 1}\, x\bigr) + C_2 \sin\!\bigl(\sqrt{m - 1}\, x\bigr)\Bigr)$$
+        conclusion: |
+          In every case $C_1, C_2 \in \mathbb{R}$. Notice how $\sqrt{1 - m}$ switches to $\sqrt{m - 1}$ when $m > 1$ so the quantity under the square root stays strictly positive!
+
+  - id: sec-higher-order-and-inverse
+    title: "4. Higher-Order Homogeneous ODEs & The Inverse Problem"
+    blocks:
+      - id: th-higher-order-rules
+        block_type: markdown
+        title: "General Multiplicity Rules for Order $n \\ge 3$ (Ex. 2.30)"
+        content: |
+          For an $n$-th order homogeneous constant-coefficient ODE
+          $$a_n y^{(n)} + \dots + a_1 y' + a_0 y = 0,$$
+          factor the degree-$n$ characteristic polynomial $P(\lambda) = a_n \lambda^n + \dots + a_0$ completely over $\mathbb{C}$. Every root contributes a block of terms to $y_h(x)$, and the total number of arbitrary constants $C_1, \dots, C_n$ **always equals the order $n$**:
+
+          * **Real root $\lambda_0$ of multiplicity $m$** (factor $(\lambda - \lambda_0)^m$):
+            $$(C_1 + C_2 x + \dots + C_m x^{m-1})\, e^{\lambda_0 x}$$
+            * Special case $\lambda_0 = 0$ of multiplicity $m$ (factor $\lambda^m$): contributes the polynomial $C_1 + C_2 x + \dots + C_m x^{m-1}$.
+          * **Complex conjugate pair $\alpha \pm j\beta$ ($\beta > 0$) of multiplicity $m$** (factor $\bigl((\lambda - \alpha)^2 + \beta^2\bigr)^m$):
+            $$e^{\alpha x}\Bigl[(A_1 + A_2 x + \dots + A_m x^{m-1})\cos(\beta x) + (B_1 + B_2 x + \dots + B_m x^{m-1})\sin(\beta x)\Bigr]$$
+
+          ### Quick Examples (Ex. 2.30)
+          * $y'''' + 2y'' + y = 0 \implies \lambda^4 + 2\lambda^2 + 1 = (\lambda^2 + 1)^2 = 0$: complex roots $\pm j$ each of **multiplicity 2** ($\alpha = 0, \beta = 1, m = 2$):
+            $$y(x) = (C_1 + C_2 x)\cos(x) + (C_3 + C_4 x)\sin(x).$$
+          * $y^{(5)} - 2y^{(4)} + 2y^{(3)} = 0 \implies \lambda^3(\lambda^2 - 2\lambda + 2) = 0$: $\lambda = 0$ of multiplicity 3, plus $\lambda = 1 \pm j$ of multiplicity 1:
+            $$y(x) = C_1 + C_2 x + C_3 x^2 + e^x\bigl(C_4 \cos(x) + C_5 \sin(x)\bigr).$$
+
+          ---
+
+          ### The Inverse Problem: From $y_h(x)$ Back to the ODE (Ex. 2.15, 2.31)
+          Given a general solution $y_h(x)$ with $n$ arbitrary constants $C_1, \dots, C_n$, how do you build the homogeneous linear constant-coefficient ODE?
+          1. **Read off every root and its multiplicity** from the basis functions:
+             * $e^{rx}$ with polynomial of degree $m-1$ $\implies$ root $\lambda = r$ of multiplicity $m$, factor $(\lambda - r)^m$.
+             * $e^{\alpha x}\cos(\beta x), e^{\alpha x}\sin(\beta x)$ with polynomial of degree $m-1$ $\implies$ roots $\alpha \pm j\beta$ of multiplicity $m$, real quadratic factor $\bigl((\lambda - \alpha)^2 + \beta^2\bigr)^m$.
+          2. **Multiply all factors** to get the characteristic polynomial $P(\lambda) = \lambda^n + \dots + a_0$.
+          3. **Replace $\lambda^k \mapsto y^{(k)}$** (and $\lambda^0 = 1 \mapsto y$) and set equal to $0$!
+
+      - id: deriv-inverse-3rd-order
+        block_type: derivation
+        title: "Worked Example: Reconstructing a 3rd-Order Homogeneous ODE"
+        problem: |
+          Propose a homogeneous linear constant-coefficient ODE whose general solution is
+          $$u(t) = e^{2t}\bigl(C_1 + C_2 \cos(3t) + C_3 \sin(3t)\bigr), \qquad C_1, C_2, C_3 \in \mathbb{R}.$$
+        steps:
+          - title: "Distribute $e^{2t}$ to identify every root and multiplicity"
+            prompt: "What are the three roots of the characteristic polynomial?"
+            content: |
+              $$u(t) = C_1 e^{2t} + e^{2t}\bigl(C_2 \cos(3t) + C_3 \sin(3t)\bigr)$$
+              * $C_1 e^{2t} \implies$ simple real root $\lambda_1 = 2$ (factor $\lambda - 2$).
+              * $e^{2t}(C_2 \cos(3t) + C_3 \sin(3t)) \implies$ complex conjugate roots $\lambda_{2,3} = 2 \pm 3j$ (factor $(\lambda - 2)^2 + 3^2 = \lambda^2 - 4\lambda + 13$).
+            note: "Count the constants: 3 constants ($C_1, C_2, C_3$) $\\implies$ degree 3 polynomial $\\implies$ 3rd-order ODE!"
+          - title: "Expand the characteristic polynomial $P(\\lambda)$"
+            content: |
+              $$P(\lambda) = (\lambda - 2)(\lambda^2 - 4\lambda + 13) = \lambda^3 - 4\lambda^2 + 13\lambda - 2\lambda^2 + 8\lambda - 26$$
+              $$P(\lambda) = \lambda^3 - 6\lambda^2 + 21\lambda - 26$$
+          - title: "Convert $P(\\lambda) = 0$ into the ODE in $u(t)$"
+            content: |
+              $$u'''(t) - 6u''(t) + 21u'(t) - 26u(t) = 0$$
+        conclusion: |
+          The ODE is $u'''(t) - 6u''(t) + 21u'(t) - 26u(t) = 0$. (Any non-zero constant multiple of this equation is also valid.)
+
+      - id: ref-inverse-trap
+        block_type: reflection_rubric
+        title: "Synthesis: Why Complex Roots Always Come in Real Quadratic Factors"
+        answer_mode: text
+        prompt: |
+          Explain how to reconstruct a real homogeneous ODE when $y_h(x)$ contains $e^{\alpha x}(C_1 \cos(\beta x) + C_2 \sin(\beta x))$, and explain why the quadratic factor is $(\lambda - \alpha)^2 + \beta^2$ (with a **plus** sign) rather than $(\lambda - \alpha)^2 - \beta^2$.
+        self_check_criteria:
+          - "Identified the conjugate pair of roots $\\lambda = \\alpha + j\\beta$ and $\\lambda = \\alpha - j\\beta$."
+          - "Multiplied $(\\lambda - (\\alpha + j\\beta))(\\lambda - (\\alpha - j\\beta)) = (\\lambda - \\alpha)^2 - (j\\beta)^2$."
+          - "Used $j^2 = -1$ to show $-(j\\beta)^2 = +\\beta^2$, yielding $\\lambda^2 - 2\\alpha\\lambda + (\\alpha^2 + \\beta^2)$."
+          - "Verified that a minus sign would instead give real roots $\\alpha \\pm \\beta$, not oscillations."
+        model_answer: |
+          1. The oscillatory term $e^{\alpha x}(C_1 \cos(\beta x) + C_2 \sin(\beta x))$ corresponds to the complex conjugate pair $\lambda_{1,2} = \alpha \pm j\beta$.
+          2. Forming the product of their linear factors:
+             $$(\lambda - \alpha - j\beta)(\lambda - \alpha + j\beta) = (\lambda - \alpha)^2 - (j\beta)^2.$$
+          3. Since $j^2 = -1$, we get $-(j\beta)^2 = +\beta^2$, so the real quadratic factor is:
+             $$(\lambda - \alpha)^2 + \beta^2 = \lambda^2 - 2\alpha\lambda + (\alpha^2 + \beta^2).$$
+          4. Had we written $(\lambda - \alpha)^2 - \beta^2 = 0$, the roots would be real ($\lambda = \alpha \pm \beta$), producing pure exponentials instead of $\cos(\beta x)$ and $\sin(\beta x)$.
+
+  - id: sec-retrieval-check
+    title: "5. Knowledge Retrieval & Diagnostic Check"
+    blocks:
+      - id: qz-classify-linearizable
+        block_type: quiz_question
+        question_type: multi_select
+        difficulty: 3
+        related_block_id: th-classification-rules
+        title: "Spotting Linearizable Equations"
+        question: |
+          Which of the following ODEs in $y(x)$ are **linear or algebraically linearizable**?
+        options:
+          - "$\\frac{d}{dx}\\ln(y) = 3x$"
+          - "$y'' - 3y' + y^2 = 0$"
+          - "$y' = x e^{2x + \\ln(y)}$"
+          - "$\\frac{(xy)'}{x} = y'' + \\frac{y}{x}$"
+        correct_answer:
+          - "$\\frac{d}{dx}\\ln(y) = 3x$"
+          - "$y' = x e^{2x + \\ln(y)}$"
+          - "$\\frac{(xy)'}{x} = y'' + \\frac{y}{x}$"
+        explanation: |
+          * **$\frac{d}{dx}\ln(y) = 3x \iff \frac{y'}{y} = 3x \iff y' - 3xy = 0$:** Linearizable! (Homogeneous, non-constant coefficients.)
+          * **$y' = x e^{2x + \ln(y)} = x e^{2x} y \iff y' - (x e^{2x})y = 0$:** Linearizable! (Homogeneous, non-constant coefficients.)
+          * **$\frac{(xy)'}{x} = \frac{y + xy'}{x} = \frac{y}{x} + y' = y'' + \frac{y}{x} \iff y'' - y' = 0$:** Linearizable! (Homogeneous, constant coefficients!)
+          * **$y'' - 3y' + y^2 = 0$:** Nonlinear due to $y^2$, cannot be linearized algebraically.
+        hints:
+          - "Apply differentiation rules ($(\\ln y)' = y'/y$, $(xy)' = y + xy'$) and exponent laws ($e^{a + \\ln y} = y e^a$) before deciding."
+          - "Check whether any power $y^2$ or product $y y'$ survives after simplification."
+
+      - id: qz-classify-hom-const
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 3
+        related_block_id: th-classification-rules
+        title: "Constant-Value Trig & Homogeneity Check"
+        question: |
+          Consider the ODE $\cos\!\left(\frac{\pi}{6}\right) y'' - 4y = \sin(2\pi)\, x^2 + \cos(\pi)$.
+          How is this linear ODE classified?
+        options:
+          - "Non-homogeneous, with constant coefficients"
+          - "Homogeneous, with constant coefficients"
+          - "Non-homogeneous, with variable coefficients"
+          - "Nonlinear because of $\\cos$ and $\\sin$"
+        correct_answer: "Non-homogeneous, with constant coefficients"
+        explanation: |
+          Evaluate the numerical constants first:
+          * $\cos(\pi/6) = \frac{\sqrt{3}}{2}$ (a constant!), so the LHS is $\frac{\sqrt{3}}{2} y'' - 4y$ (**constant coefficients**).
+          * $\sin(2\pi) = 0$ and $\cos(\pi) = -1$, so the RHS is $b(x) = 0 \cdot x^2 - 1 = -1 \neq 0$ (**non-homogeneous**).
+          * "Homogeneous" misses that $\cos(\pi) = -1 \neq 0$.
+          * "Variable coefficients" forgets that $\cos(\pi/6)$ does not depend on $x$ (and $b(x)$ never affects whether LHS coefficients are constant).
+          * "Nonlinear" confuses trig functions of constants/$x$ with trig functions of the unknown $y$.
+        hints:
+          - "Evaluate $\\cos(\\pi/6)$, $\\sin(2\\pi)$, and $\\cos(\\pi)$ as exact numbers first."
+          - "Check whether the simplified RHS is identically $0$."
+
+      - id: qz-cauchy-real-roots
+        block_type: quiz_question
+        question_type: math_expression
+        difficulty: 3
+        related_block_id: th-cauchy-2nd-order
+        title: "2nd-Order Homogeneous Cauchy Problem (Distinct Real Roots)"
+        question: |
+          Let $y(x)$ be the solution of the Cauchy problem
+          $$\begin{cases} y''(x) - 2y'(x) - 3y(x) = 0 \\ y(0) = 4, \quad y'(0) = 0 \end{cases}$$
+          Compute the exact value of $y(\ln 2)$.
+        correct_answer: "9.5"
+        math_tolerance: 0.000001
+        explanation: |
+          Characteristic equation: $\lambda^2 - 2\lambda - 3 = (\lambda - 3)(\lambda + 1) = 0 \implies \lambda_1 = 3, \lambda_2 = -1$.
+          General solution: $y(x) = C_1 e^{3x} + C_2 e^{-x}$, with $y'(x) = 3C_1 e^{3x} - C_2 e^{-x}$.
+          Initial conditions at $x = 0$:
+          $$\begin{cases} C_1 + C_2 = 4 \\ 3C_1 - C_2 = 0 \end{cases} \implies 4C_1 = 4 \implies C_1 = 1,\; C_2 = 3.$$
+          Thus $y(x) = e^{3x} + 3e^{-x}$.
+          At $x = \ln 2$: $e^{3\ln 2} = 2^3 = 8$ and $e^{-\ln 2} = \frac{1}{2}$, so:
+          $$y(\ln 2) = 8 + 3 \cdot \frac{1}{2} = 9.5.$$
+        hints:
+          - "Factor $\\lambda^2 - 2\\lambda - 3 = 0$ to write $y(x) = C_1 e^{3x} + C_2 e^{-x}$."
+          - "Solve $C_1 + C_2 = 4$ and $3C_1 - C_2 = 0$, then use $e^{k\\ln 2} = 2^k$."
+
+      - id: qz-cauchy-complex-roots
+        block_type: quiz_question
+        question_type: math_expression
+        difficulty: 3
+        related_block_id: th-cauchy-2nd-order
+        title: "2nd-Order Homogeneous Cauchy Problem (Complex Roots)"
+        question: |
+          Let $u(t)$ solve $u''(t) - 2u'(t) + 5u(t) = 0$ with $u(0) = 2$ and $u'(0) = 6$.
+          Compute the exact value of $u(\pi/4)$ (you may write expressions with `e` and `pi`, e.g. `2*e^(pi/4)`).
+        correct_answer: "2*e^(pi/4)"
+        math_tolerance: 0.000001
+        explanation: |
+          Characteristic equation: $\lambda^2 - 2\lambda + 5 = 0 \implies \lambda = 1 \pm 2j$.
+          General solution: $u(t) = e^t(C_1 \cos(2t) + C_2 \sin(2t))$.
+          Derivative at $t = 0$: $u'(0) = C_1 + 2C_2$.
+          From $u(0) = C_1 = 2$ and $u'(0) = 2 + 2C_2 = 6 \implies C_2 = 2$.
+          Thus $u(t) = e^t(2\cos(2t) + 2\sin(2t))$.
+          At $t = \pi/4$: $2t = \pi/2$, so $\cos(\pi/2) = 0$ and $\sin(\pi/2) = 1$, giving $u(\pi/4) = 2e^{\pi/4}$.
+        hints:
+          - "Find the roots of $\\lambda^2 - 2\\lambda + 5 = 0$: $\\alpha = 1, \\beta = 2$."
+          - "For $u(t) = e^t(C_1 \\cos(2t) + C_2 \\sin(2t))$, compute $u'(0) = C_1 + 2C_2$ and evaluate at $t = \\pi/4$ where $2t = \\pi/2$."
+
+      - id: qz-higher-order-general
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 4
+        related_block_id: th-higher-order-rules
+        title: "Higher-Order Homogeneous ODE with Zero Root"
+        question: |
+          What is the general solution of $x'''(t) - 4x''(t) + 4x'(t) = 0$?
+        options:
+          - "$x(t) = C_1 + (C_2 + C_3 t)e^{2t}$"
+          - "$x(t) = (C_1 + C_2 t)e^{2t}$"
+          - "$x(t) = C_1 t + (C_2 + C_3 t)e^{2t}$"
+          - "$x(t) = C_1 + C_2 e^{2t} + C_3 e^{-2t}$"
+        correct_answer: "$x(t) = C_1 + (C_2 + C_3 t)e^{2t}$"
+        explanation: |
+          Factor the characteristic polynomial:
+          $$\lambda^3 - 4\lambda^2 + 4\lambda = \lambda(\lambda^2 - 4\lambda + 4) = \lambda(\lambda - 2)^2 = 0.$$
+          Roots: $\lambda = 0$ (multiplicity 1 $\implies C_1 e^{0t} = C_1$) and $\lambda = 2$ (multiplicity 2 $\implies (C_2 + C_3 t)e^{2t}$).
+          * $(C_1 + C_2 t)e^{2t}$ drops the $\lambda = 0$ root (only 2 constants for a 3rd-order ODE!).
+          * $C_1 t + \dots$ mistakenly uses $t$ instead of $1 = e^{0t}$ for a simple root $\lambda = 0$.
+          * $C_1 + C_2 e^{2t} + C_3 e^{-2t}$ mis-factors $\lambda^2 - 4\lambda + 4$ as $\lambda^2 - 4$.
+        hints:
+          - "Factor out $\\lambda$ from $\\lambda^3 - 4\\lambda^2 + 4\\lambda = 0$ first."
+          - "A simple root $\\lambda = 0$ contributes $C_1 e^{0t} = C_1$, and a double root $\\lambda = 2$ contributes $(C_2 + C_3 t)e^{2t}$."
+
+      - id: qz-inverse-homogeneous
+        block_type: quiz_question
+        question_type: multiple_choice
+        difficulty: 4
+        related_block_id: th-higher-order-rules
+        title: "Inverse Problem: Reconstructing the Homogeneous ODE"
+        question: |
+          Which homogeneous linear constant-coefficient ODE has general solution
+          $$y(x) = e^{-x}\bigl(C_1 + C_2 \cos(2x) + C_3 \sin(2x)\bigr), \qquad C_1, C_2, C_3 \in \mathbb{R}?$$
+        options:
+          - "$y''' + 3y'' + 7y' + 5y = 0$"
+          - "$y''' - 3y'' + 7y' - 5y = 0$"
+          - "$y''' + 3y'' - y' - 3y = 0$"
+          - "$y'' + 2y' + 5y = 0$"
+        correct_answer: "$y''' + 3y'' + 7y' + 5y = 0$"
+        explanation: |
+          Read off the roots from $y(x) = C_1 e^{-x} + e^{-x}(C_2 \cos(2x) + C_3 \sin(2x))$:
+          * $\lambda_1 = -1 \implies (\lambda + 1)$
+          * $\lambda_{2,3} = -1 \pm 2j \implies (\lambda + 1)^2 + 2^2 = \lambda^2 + 2\lambda + 5$
+          Multiply them:
+          $$(\lambda + 1)(\lambda^2 + 2\lambda + 5) = \lambda^3 + 3\lambda^2 + 7\lambda + 5 = 0 \implies y''' + 3y'' + 7y' + 5y = 0.$$
+          * $y''' - 3y'' + 7y' - 5y = 0$ uses $+1$ instead of $-1$ for the real parts.
+          * $y''' + 3y'' - y' - 3y = 0$ used $(\lambda + 1)^2 - 4$ instead of $+4$.
+          * $y'' + 2y' + 5y = 0$ omits the $C_1 e^{-x}$ term (order 2 instead of 3).
+        hints:
+          - "Distribute $e^{-x}$ to identify all 3 characteristic roots."
+          - "Multiply $(\\lambda + 1)\\bigl((\\lambda + 1)^2 + 2^2\\bigr)$ carefully."
