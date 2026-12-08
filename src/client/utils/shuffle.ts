@@ -15,7 +15,13 @@ export function shuffleOptions(options: string[]): string[] {
     const isYesNo =
       (normalized[0] === 'yes' && normalized[1] === 'no') ||
       (normalized[0] === 'no' && normalized[1] === 'yes');
-    if (isTrueFalse || isYesNo) {
+    const isVraiFaux =
+      (normalized[0] === 'vrai' && normalized[1] === 'faux') ||
+      (normalized[0] === 'faux' && normalized[1] === 'vrai');
+    const isOuiNon =
+      (normalized[0] === 'oui' && normalized[1] === 'non') ||
+      (normalized[0] === 'non' && normalized[1] === 'oui');
+    if (isTrueFalse || isYesNo || isVraiFaux || isOuiNon) {
       return [...options];
     }
   }
@@ -25,7 +31,7 @@ export function shuffleOptions(options: string[]): string[] {
 
   for (const opt of options) {
     const lower = opt.trim().toLowerCase();
-    if (/^(all|none) of the above\b/.test(lower)) {
+    if (/^(all|none) of the above\b|^autre$|^aucune des affirmations\b|^toutes les affirmations\b/.test(lower)) {
       pinnedEnd.push(opt);
     } else {
       toShuffle.push(opt);
